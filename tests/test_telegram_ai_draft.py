@@ -385,5 +385,6 @@ def test_contract_template_flow_collects_jurisdiction_and_terms_before_preview(m
 
 def test_contract_terms_state_is_routed_to_civic_draft_handler():
     from conversation.state_registry import get_handler
+    from conversation.steps.civic_draft import handle_civic_draft_text
 
-    assert get_handler(WAITING_FOR_CIVIC_DRAFT_CONDITIONS) is draft_step.handle_civic_draft_text
+    assert get_handler(WAITING_FOR_CIVIC_DRAFT_CONDITIONS) is handle_civic_draft_text
