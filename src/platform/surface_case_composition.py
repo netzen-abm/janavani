@@ -77,12 +77,7 @@ def create_surface_case_composition(
     blob_store=None,
     case_content_repository=None,
 ) -> SurfaceCaseComposition:
-    """Compose one provider graph for an access surface.
-
-    A single ProviderComposition is resolved first and all omitted repositories
-    are derived from that same provider graph. Explicit repository injection is
-    retained for deterministic tests and deployments with pre-built providers.
-    """
+    """Compose a provider-consistent Case graph for one access surface."""
     provider_composition = provider_composition or create_provider_composition()
     runtime_graph = _provider_runtime_graph(provider_composition)
     case_repository = case_repository or _get_or_create(
