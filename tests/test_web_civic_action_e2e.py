@@ -10,7 +10,6 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.core.authority import AuthorityContact, AuthorityRecord
-from src.core.consent import Consent, ConsentGrantType, ConsentStatus
 from src.core.evidence import EvidenceObject, EvidenceSource
 from src.platform.composition import create_civic_action_vertical_slice
 from src.storage.repositories.authority import InMemoryAuthorityRepository
@@ -36,7 +35,7 @@ def _auth_header(principal_id: str = "principal-1") -> dict[str, str]:
         "jti": f"web-e2e-{principal_id}-{uuid4().hex}",
         "capabilities": [
             "JNV-CIVIC-COMPLAINT", "case:read", "case:write", "case:review",
-            "case:evidence", "evidence:register", "evidence:read",
+            "case:evidence", "case:consent", "evidence:register", "evidence:read",
             "document:review",
         ],
     }
@@ -79,6 +78,7 @@ def web_state(monkeypatch):
     monkeypatch.setattr(civic_case_router, "_COMPOSITION", composition)
     monkeypatch.setattr(civic_case_router, "_CAPABILITY", composition.case_capability)
     monkeypatch.setattr(civic_case_router, "_CIVIC_ACTION", composition.civic_action)
+    monkeypatch.setattr(civic_case_router, "CONSENT", composition.consent_capability)
     monkeypatch.setattr(civic_case_dependencies, "_COMPOSITION", composition)
     monkeypatch.setattr(civic_case_dependencies, "CAPABILITY", composition.case_capability)
     monkeypatch.setattr(civic_case_dependencies, "CIVIC_ACTION", composition.civic_action)
@@ -120,20 +120,29 @@ def test_web_completes_case_evidence_consent_document_review_and_artifact(web_st
     assert attached.status_code == 200
     assert attached.json()["event"] == "evidence_added"
 
-    consents.save(Consent(
-        consent_id="consent-e2e",
-        subject_id="principal-1",
-        purpose="case_submission",
-        scope=("office:office-e2e",),
-        grant_type=ConsentGrantType.EXPLICIT,
-        status=ConsentStatus.GRANTED,
-        created_at="2026-09-09T10:01:00Z",
-    ))
     consent = client.post(
-        f"/civic/cases/{case_id}/consent", headers=_auth_header(),
-        json={"consent_id": "consent-e2e"},
+        f"/civic/cases/{case_id}/explicit-consent",
+        headers=_auth_header(),
+        json={
+            "action_id": "web-e2e-preparation-consent-1",
+            "scope": "office:office-e2e",
+            "explicit_confirmation": True,
+        },
     )
-    assert consent.status_code == 200
+    assert consent.status_code == 200, consent.json()
+    assert consent.json()["consent_recorded"] is True
+    assert consent.json()["scope"] == "office:office-e2e"
+    grants = consents.list_for_subject("principal-1")
+    assert len(grants) == 1
+    assert grants[0].purpose == "document_preparation"
+    assert grants[0].scope == ("office:office-e2e",)
+    consent_case = cases.get(case_id)
+    assert consent_case is not None
+    assert grants[0].consent_id in consent_case.consent_refs
+    assert sum(
+        event.event_id == f"consent-{grants[0].consent_id}"
+        for event in consent_case.events
+    ) == 1
 
     draft = client.get(f"/civic/cases/{case_id}/document/draft", headers=_auth_header())
     assert draft.status_code == 200
