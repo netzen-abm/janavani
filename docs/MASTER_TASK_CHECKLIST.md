@@ -851,3 +851,53 @@ Preserve cohesion when splitting would duplicate orchestration, fragment invaria
 
 Green static analysis or CI alone is not production certification. Production readiness requires runtime/deployment evidence for every applicable gate above.
 
+
+
+# 34. ENGINEERING PROOF CYCLE — 2026-12-29
+
+## Exact candidate and repository governance
+
+- [x] Exactly eight physical active branches verified on GitHub.
+- [x] `main` remains the default integration branch.
+- [x] Candidate integration PR #226 remains open and Draft; no merge or branch consolidation was performed.
+- [x] Candidate head verified: `147011a8b690e76f8b6b540e1924f2311761af2c`.
+- [x] Two narrowly scoped commits added to the existing sanctioned candidate branch:
+  - `a5409ccc3d522180b79662732825cfcaba35b83e` — register the contract-terms conversation state and add routing coverage.
+  - `147011a8b690e76f8b6b540e1924f2311761af2c` — align the regression test import with the registry's runtime module path.
+- [x] No new branches, architecture layers, or production configuration changes created in this cycle.
+
+## Exact-head verification
+
+- [x] GitHub CI passed for the candidate head: Python Lint & Test, Rust Compilation & Clippy, and branch-budget.
+- [x] Preview deployment acceptance passed for the same candidate head.
+- [x] Preview acceptance verified the WebApp, Dynamic Web and API deployed revision before exercising the synthetic draft journey.
+- [x] Telegram webhook contract, encrypted inbox, deduplication/retry and crash/replay acceptance passed.
+- [x] Contract drafting now routes `WAITING_FOR_CIVIC_DRAFT_CONDITIONS` to the existing civic-draft text handler; contract flow coverage collects jurisdiction and requested terms.
+- [x] Civic draft text updates are rejected in non-private chats before transient draft state is read or changed.
+- [x] Artifact provider composition maps the public `JANAVANI_ARTIFACT_REPOSITORY_PROVIDER` deployment key to the canonical `document_artifact` domain.
+- [x] Preview acceptance is bound to the expected candidate SHA for the API, WebApp and Dynamic Web.
+
+## Review disposition
+
+- [x] Four code/workflow review threads resolved after implementation and exact-head verification.
+- [ ] One production persistence/deployment thread remains intentionally open.
+- [ ] Independent maintainer approval has not been recorded; PR #226 remains Draft.
+
+## Release blockers — not implied complete by preview CI
+
+- [ ] The connected Render workspace has no managed PostgreSQL or Key Value/Redis instances.
+- [ ] Production Render service `JanaVani` still tracks `main` at `ff3600670065bd5af6008a6edaab22bf20fb9392`; its observed environment-key set contains only `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The candidate production manifest has not been synced to this service.
+- [ ] Production database, least-privilege roles, RLS/migrations, Redis replay store, S3 bucket/credentials, trusted identity gateway and operational recovery controls remain to be provisioned and verified.
+- [ ] Railway's Telegram webhook service remains on the older `chore/ecosystem-shared-capability-infrastructure` branch and its latest deployment is SLEEPING. No polling runtime is authorised.
+- [ ] The passing preview journey is a synthetic, transient draft preview; it does not establish the complete authenticated, durable Case lifecycle, real citizen data handling, external submission, or production Telegram availability.
+- [ ] Multilingual implementation remains not started as a product capability: existing translation infrastructure is present, but language packs, locale-aware templates, language preference, RTL/rendering and first-wave language acceptance are not complete.
+
+## Next proof order
+
+1. Establish approved durable PostgreSQL, roles/RLS, migration and recovery evidence; configure Redis replay, S3 and trusted identity integration before production Case acceptance.
+2. Prove authenticated Case creation → evidence → drafting → review → purpose-specific consent → artifact generation → citizen-controlled download, with persistence across process restart and user isolation.
+3. Bring Telegram webhook onto the verified candidate only after its production secrets, encrypted inbox database and independent runtime/health checks are configured; prove Web/Telegram Case continuity and failure isolation.
+4. After those gates, ship the phased language foundation and first-wave locales without fragmenting the drafting capability.
+
+**Status: candidate preview proof improved; production release is NOT READY.**
+
