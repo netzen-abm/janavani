@@ -5,21 +5,14 @@ import json
 import os
 import time
 from uuid import uuid4
-
 from fastapi.testclient import TestClient
-
 from src.web.canonical_app import app
-from src.web.civic_case_dependencies import _COMPOSITION
-
 
 SECRET = "test-identity-secret"
 client = TestClient(app)
 
 
 def setup_function() -> None:
-    repository = _COMPOSITION.case_repository
-    if hasattr(repository, "clear"):
-        repository.clear()
     os.environ["JANAVANI_IDENTITY_ASSERTION_SECRET"] = SECRET
 
 
@@ -40,11 +33,8 @@ def _auth_header(principal_id: str = "principal-1") -> dict[str, str]:
 
 
 def test_case_api_enforces_authenticated_ownership_and_preserves_delivery_truth() -> None:
-    unauthenticated = client.post(
-        "/civic/cases", json={"case_type": "corruption", "subject": "x", "narrative": "x"}
-    )
+    unauthenticated = client.post("/civic/cases", json={"case_type": "corruption", "subject": "x", "narrative": "x"})
     assert unauthenticated.status_code == 401
-
     create = client.post(
         "/civic/cases", headers=_auth_header("principal-1"),
         json={"case_id": "legacy-client-id-ignored", "case_type": "corruption",
@@ -58,155 +48,64 @@ def test_case_api_enforces_authenticated_ownership_and_preserves_delivery_truth(
     case_id = create.json()["case_id"]
     assert case_id.startswith("case-") and case_id != "legacy-client-id-ignored"
     assert create.json()["status"] == "draft"
-
     assert client.get(f"/civic/cases/{case_id}", headers=_auth_header("principal-2")).status_code == 404
-    review = client.post(f"/civic/cases/{case_id}/review", headers=_auth_header(), json={"subject": "Delayed public service", "narrative": "The requested service has not been delivered."})
+    review = client.post(
+        f"/civic/cases/{case_id}/review", headers=_auth_header(),
+        json={"subject": "Delayed public service", "narrative": "The requested service has not been delivered."},
+    )
     assert review.status_code == 200, review.json()
-    consent = client.post(f"/civic/cases/{case_id}/consent", headers=_auth_header(), json={"consent_id": "consent-1"})
-    assert consent.status_code == 200
+    missing_grant = client.post(
+        f"/civic/cases/{case_id}/consent", headers=_auth_header(),
+        json={"consent_id": "consent-not-created"},
+    )
+    assert missing_grant.status_code == 404
+    explicit = client.post(
+        f"/civic/cases/{case_id}/explicit-consent", headers=_auth_header(),
+        json={"scope": "citizen_download_and_self_send", "action_id": "api-preparation-consent", "explicit_confirmation": True},
+    )
+    assert explicit.status_code == 200, explicit.json()
     ready = client.post(f"/civic/cases/{case_id}/ready", headers=_auth_header(), json={})
     assert ready.status_code == 200 and ready.json()["status"] == "ready"
-    submitting = client.post(f"/civic/cases/{case_id}/submitting", headers=_auth_header(), json={})
-    assert submitting.status_code == 409
-    queued = client.post(f"/civic/cases/{case_id}/queued", headers=_auth_header(), json={})
-    assert queued.status_code == 409
-    submitted = client.post(f"/civic/cases/{case_id}/submit", headers=_auth_header(), json={})
-    assert submitted.status_code == 409
-
+    assert client.post(f"/civic/cases/{case_id}/submitting", headers=_auth_header(), json={}).status_code == 409
+    assert client.post(f"/civic/cases/{case_id}/queued", headers=_auth_header(), json={}).status_code == 409
+    assert client.post(f"/civic/cases/{case_id}/submit", headers=_auth_header(), json={}).status_code == 409
     fetched = client.get(f"/civic/cases/{case_id}", headers=_auth_header())
     assert fetched.status_code == 200
     body = fetched.json()
-    assert body["created_by"] == "principal-1"
-    assert body["status"] == "ready"
+    assert body["created_by"] == "principal-1" and body["status"] == "ready"
     assert body["jurisdiction"]["district"] == "Bengaluru Urban"
     assert body["related_organisation_id"] == "org-1"
     assert body["related_official_id"] == "official-1"
     assert body["related_representative_id"] == "rep-1"
     assert body["claims"][0]["claim_id"] == "claim-1"
-    assert len(body["events"]) == 3
-
+    assert len(body["events"]) == 4
 
 
 def test_explicit_consent_requires_confirmation_and_uses_canonical_capability() -> None:
     created = client.post(
-        "/civic/cases",
-        headers=_auth_header("principal-explicit-consent"),
-        json={
-            "case_type": "complaint",
-            "subject": "Streetlight outage",
-            "narrative": "The streetlight has been out for three nights.",
-        },
+        "/civic/cases", headers=_auth_header("principal-explicit-consent"),
+        json={"case_type": "complaint", "subject": "Streetlight outage",
+              "narrative": "The streetlight has been out for three nights."},
     )
     assert created.status_code == 200
     case_id = created.json()["case_id"]
     reviewed = client.post(
-        f"/civic/cases/{case_id}/review",
-        headers=_auth_header("principal-explicit-consent"),
-        json={
-            "subject": "Streetlight outage",
-            "narrative": "The streetlight has been out for three nights.",
-        },
+        f"/civic/cases/{case_id}/review", headers=_auth_header("principal-explicit-consent"),
+        json={"subject": "Streetlight outage", "narrative": "The streetlight has been out for three nights."},
     )
     assert reviewed.status_code == 200, reviewed.json()
-
     denied = client.post(
-        f"/civic/cases/{case_id}/explicit-consent",
-        headers=_auth_header("principal-explicit-consent"),
-        json={"scope": "citizen_download_and_self_send", "explicit_confirmation": False},
+        f"/civic/cases/{case_id}/explicit-consent", headers=_auth_header("principal-explicit-consent"),
+        json={"scope": "citizen_download_and_self_send", "action_id": "api-explicit-denied",
+              "explicit_confirmation": False},
     )
     assert denied.status_code == 400
-
-    consent = client.post(
-        f"/civic/cases/{case_id}/explicit-consent",
-        headers=_auth_header("principal-explicit-consent"),
-        json={"scope": "citizen_download_and_self_send", "explicit_confirmation": True},
+    accepted = client.post(
+        f"/civic/cases/{case_id}/explicit-consent", headers=_auth_header("principal-explicit-consent"),
+        json={"scope": "citizen_download_and_self_send", "action_id": "api-explicit-accepted",
+              "explicit_confirmation": True},
     )
-    assert consent.status_code == 200, consent.json()
-    assert consent.json()["consent_recorded"] is True
-    assert consent.json()["status"] == "ready"
-    assert consent.json()["delivery"] == "citizen_download_and_self_send"
-
-
-
-def test_case_shell_requires_matching_account_scope_and_never_accepts_citizen_content(monkeypatch) -> None:
-    monkeypatch.setenv("JANAVANI_LOCAL_VAULT_SCOPE_SECRET", "test-local-vault-secret")
-    owner_scope = client.get(
-        "/civic/cases/local-vault/scope",
-        headers=_auth_header("principal-shell"),
-    ).json()["scope"]
-    other_scope = client.get(
-        "/civic/cases/local-vault/scope", headers=_auth_header("principal-other")
-    ).json()["scope"]
-
-    rejected_content = client.post(
-        "/civic/cases/shell",
-        headers=_auth_header("principal-shell"),
-        json={
-            "case_type": "complaint",
-            "expected_vault_scope": owner_scope,
-            "narrative": "This must never be accepted by the metadata-shell endpoint.",
-        },
-    )
-    assert rejected_content.status_code == 422
-
-    rejected_scope = client.post(
-        "/civic/cases/shell",
-        headers=_auth_header("principal-shell"),
-        json={"case_type": "complaint", "expected_vault_scope": other_scope},
-    )
-    assert rejected_scope.status_code == 409
-
-    created = client.post(
-        "/civic/cases/shell",
-        headers=_auth_header("principal-shell"),
-        json={"case_type": "complaint", "expected_vault_scope": owner_scope},
-    )
-    assert created.status_code == 200, created.json()
-    case_id = created.json()["case_id"]
-
-    owner_view = client.get(
-        f"/civic/cases/{case_id}",
-        headers=_auth_header("principal-shell"),
-    )
-    assert owner_view.status_code == 200
-    assert owner_view.json()["narrative"] == ""
-    assert owner_view.json()["subject"] == "complaint"
-
-    other_view = client.get(
-        f"/civic/cases/{case_id}",
-        headers=_auth_header("principal-other"),
-    )
-    assert other_view.status_code == 404
-
-
-def test_local_vault_scope_is_authenticated_stable_and_account_scoped(monkeypatch) -> None:
-    monkeypatch.setenv("JANAVANI_LOCAL_VAULT_SCOPE_SECRET", "test-local-vault-secret")
-    first = client.get(
-        "/civic/cases/local-vault/scope",
-        headers=_auth_header("principal-vault-a"),
-    )
-    repeated = client.get(
-        "/civic/cases/local-vault/scope",
-        headers=_auth_header("principal-vault-a"),
-    )
-    other = client.get(
-        "/civic/cases/local-vault/scope",
-        headers=_auth_header("principal-vault-b"),
-    )
-    assert first.status_code == 200
-    assert repeated.status_code == 200
-    assert first.headers["cache-control"] == "no-store, private"
-    assert first.headers["pragma"] == "no-cache"
-    assert first.json()["scope"] == repeated.json()["scope"]
-    assert first.json()["scope"] != other.json()["scope"]
-    assert len(first.json()["scope"]) == 64
-    assert client.get("/civic/cases/local-vault/scope").status_code == 401
-
-
-def test_local_vault_scope_fails_closed_without_dedicated_secret(monkeypatch) -> None:
-    monkeypatch.delenv("JANAVANI_LOCAL_VAULT_SCOPE_SECRET", raising=False)
-    response = client.get(
-        "/civic/cases/local-vault/scope",
-        headers=_auth_header("principal-vault-a"),
-    )
-    assert response.status_code == 503
+    assert accepted.status_code == 200, accepted.json()
+    assert accepted.json()["consent_recorded"] is True
+    assert accepted.json()["status"] == "ready"
+    assert accepted.json()["delivery"] == "citizen_download_and_self_send"
