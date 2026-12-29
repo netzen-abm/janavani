@@ -42,6 +42,59 @@ def create_consent_repository(*, provider_composition: ProviderComposition | Non
         dsn=os.getenv("JANAVANI_POSTGRES_DSN"),
     )
 
+
+def create_consent_case_atomic_repository(
+    *,
+    provider_composition: ProviderComposition,
+    consent_repository: ConsentRepository,
+    case_repository: CivicCaseRepository,
+):
+    """Bind atomic consent persistence to this exact Case/Consent repository pair.
+
+    Mixed providers are rejected. Unsupported injected providers fail closed.
+    The returned adapter is deliberately not cached by ProviderComposition identity.
+    """
+    consent_provider = provider_composition.provider_for("consent")
+    case_provider = provider_composition.provider_for("civic_case")
+    if consent_provider != case_provider:
+        raise ValueError(
+            "Consent and Civic Case must use the same provider for atomic consent persistence"
+        )
+
+    if consent_provider == "memory":
+        from src.storage.repositories.consent import InMemoryConsentRepository
+        from src.storage.repositories.civic_case import InMemoryCivicCaseRepository
+        from src.storage.repositories.consent_case_atomic import InMemoryConsentCaseAtomicRepository
+
+        if isinstance(consent_repository, InMemoryConsentRepository) and isinstance(
+            case_repository, InMemoryCivicCaseRepository
+        ):
+            return InMemoryConsentCaseAtomicRepository(
+                consent_repository=consent_repository,
+                case_repository=case_repository,
+            )
+        return None
+
+    if consent_provider == "postgres":
+        from src.storage.repositories.postgres_civic_case import PostgresCivicCaseRepository
+        from src.storage.repositories.postgres_consent import PostgresConsentRepository
+        from src.storage.repositories.postgres_consent_case_atomic import PostgresConsentCaseAtomicRepository
+
+        dsn = os.getenv("JANAVANI_POSTGRES_DSN", "").strip()
+        if (
+            not dsn
+            or not isinstance(case_repository, PostgresCivicCaseRepository)
+            or not isinstance(consent_repository, PostgresConsentRepository)
+            or getattr(case_repository, "_connection_factory", None) is not None
+            or getattr(consent_repository, "_connection_factory", None) is not None
+            or getattr(case_repository, "_dsn", None) != dsn
+            or getattr(consent_repository, "_dsn", None) != dsn
+        ):
+            return None
+        return PostgresConsentCaseAtomicRepository(dsn=dsn)
+
+    raise ValueError(f"Unsupported atomic consent provider: {consent_provider}")
+
 def create_submission_repository(*, provider_composition: ProviderComposition | None = None) -> SubmissionRepository:
     composition = provider_composition or create_provider_composition()
     return create_submission_repository_for_provider(

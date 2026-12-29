@@ -134,10 +134,6 @@ class CivicActionVerticalSlice:
             source_channel=source_channel or "shared",
         )
 
-    def add_consent(self, case_id: str, consent_id: str, *, identity: IdentityContext) -> CivicCaseResult:
-        """Attach a previously recorded consent through the canonical Case boundary."""
-        return self._deps.case_capability.add_consent(case_id, consent_id, identity=identity)
-
     def prepare_document(
         self,
         case_id: str,

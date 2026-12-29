@@ -2,7 +2,7 @@
 from .composition_repositories import (
     create_accountability_feedback_repository, create_authority_repository, create_case_repository,
     create_citizen_document_format_repository as create_citizen_document_format_repository,
-    create_consent_repository, create_development_authority_repository, create_development_evidence_repository,
+    create_consent_case_atomic_repository, create_consent_repository, create_development_authority_repository, create_development_evidence_repository,
     create_document_artifact_repository_for_platform,
     create_document_review_repository_for_platform,
     create_evidence_repository, create_external_channel_repository_for_platform,

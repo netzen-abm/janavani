@@ -18,6 +18,7 @@ from src.storage.repositories.case_content import InMemoryCaseContentRepository
 from src.platform.composition import (
     create_authority_repository,
     create_case_repository,
+    create_consent_case_atomic_repository,
     create_consent_repository,
     create_document_artifact_repository_for_platform,
     create_evidence_repository,
@@ -125,9 +126,15 @@ def create_surface_case_composition(
     case_capability = create_case_capability(case_repository, content_repository=case_content_repository)
     authority_capability = create_authority_capability(authority_repository)
     evidence_capability = EvidenceCapability(evidence_repository, case_capability)
+    atomic_consent_repository = create_consent_case_atomic_repository(
+        provider_composition=provider_composition,
+        consent_repository=consent_repository,
+        case_repository=case_repository,
+    )
     consent_capability = create_consent_capability(
         consent_repository=consent_repository,
         case_capability=case_capability,
+        atomic_repository=atomic_consent_repository,
     )
     review_repository = document_review_repository or _get_or_create(
         runtime_graph, "document_review",
