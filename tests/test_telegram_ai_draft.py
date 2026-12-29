@@ -381,3 +381,9 @@ def test_contract_template_flow_collects_jurisdiction_and_terms_before_preview(m
         "Set payment milestones",
         "Provide termination terms",
     ]
+
+
+def test_contract_terms_state_is_routed_to_civic_draft_handler():
+    from conversation.state_registry import get_handler
+
+    assert get_handler(WAITING_FOR_CIVIC_DRAFT_CONDITIONS) is draft_step.handle_civic_draft_text
