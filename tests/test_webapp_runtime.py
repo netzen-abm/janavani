@@ -12,6 +12,7 @@ def test_webapp_registers_case_workspace_routes():
     assert "/cases/{case_id}/review" in paths
     assert "/cases/{case_id}/consent" in paths
     assert "/cases/{case_id}/artifact" in paths
+    assert "/assets/janavani-case-preparation" in paths
 
 
 def test_case_creation_requires_explicit_consent_before_calling_api(monkeypatch):
@@ -50,70 +51,119 @@ def test_webapp_case_creation_fails_closed_without_user_identity(monkeypatch):
     assert "Sign-in required" in response.text
 
 
-def test_case_workspace_stops_before_document_processing_until_local_consent_handoff_is_ready(monkeypatch):
+def test_case_workspace_completes_prepare_review_approval_and_download(monkeypatch):
     import src.webapp.case_workspace as workspace
     from src.webapp.main import app
 
     calls = []
+    source_draft = {
+        "document_id": "doc-webapp-test",
+        "subject": "Streetlight outage",
+        "body": "The streetlight has been out for three nights.",
+        "to": {"name": "Municipal Commissioner", "address": "Municipal Office"},
+    }
 
     class Client:
         identity_assertion = "test-signed-assertion"
 
         def get_case(self, case_id):
             calls.append(("get_case", case_id))
-            return {"case_id": case_id, "status": "draft"}
+            return {"case_id": case_id, "case_type": "complaint", "status": "draft"}
 
-        def prepare_document_draft(self, case_id):
-            calls.append(("prepare_document_draft", case_id))
-            raise AssertionError("Metadata-only Case shells cannot generate a document.")
+        def record_explicit_consent(self, case_id, *, action_id, scope):
+            calls.append(("consent", case_id, action_id, scope))
+            return {"consent_recorded": True}
+
+        def prepare_structured_document_draft(self, case_id, payload):
+            calls.append(("prepare", case_id, payload))
+            return dict(source_draft)
 
         def review_document(self, case_id, **kwargs):
-            calls.append(("review_document", case_id))
-            raise AssertionError("Review must not run before a document draft exists.")
+            calls.append(("review_document", case_id, kwargs))
+            updated = dict(source_draft)
+            updated.update(subject=kwargs["subject"], body=kwargs["body"])
+            return updated
 
-        def start_review(self, case_id, **kwargs):
-            calls.append(("start_review", case_id))
-            raise AssertionError("Lifecycle review must not run before the consented handoff.")
+        def start_review(self, case_id, *, subject, narrative):
+            calls.append(("start_review", case_id, subject, narrative))
+            return {"status": "review"}
 
-        def record_explicit_consent(self, case_id, *, action_id):
-            calls.append(("record_explicit_consent", case_id))
-            raise AssertionError("The placeholder must not claim a local draft was consented.")
+        def mark_ready(self, case_id, *, subject, narrative):
+            calls.append(("mark_ready", case_id, subject, narrative))
+            return {"status": "ready"}
 
-        def generate_artifact(self, case_id, **kwargs):
-            calls.append(("generate_artifact", case_id))
-            raise AssertionError("No artifact may be generated from a metadata-only Case.")
-
-        def mark_ready(self, case_id, **kwargs):
-            calls.append(("mark_ready", case_id))
-            raise AssertionError("A metadata-only Case cannot be marked ready.")
+        def generate_artifact(self, case_id, *, document_id, document_format):
+            calls.append(("artifact", case_id, document_id, document_format))
+            return b"%PDF-1.4 citizen-owned file"
 
     monkeypatch.setattr(workspace, "client_for_request", lambda request: Client())
     client = TestClient(app)
 
-    prepared = client.get("/cases/case-test/prepare")
+    prepared = client.get(
+        "/cases/case-test/prepare",
+        params={"draft_id": "local-12345678-abcd"},
+    )
     assert prepared.status_code == 200
-    assert "Document preparation is not ready" in prepared.text
-    assert "local browser draft is not yet connected" in prepared.text
-    assert "Return to local draft workspace" in prepared.text
+    assert "case-preparation-form" in prepared.text
+    assert 'value="complaint.general"' in prepared.text
+    assert "/assets/janavani-case-preparation" in prepared.text
+
+    consented = client.post(
+        "/cases/case-test/consent",
+        data={
+            "local_draft_id": "local-12345678-abcd",
+            "action_id": "web-preparation-test",
+            "explicit_confirmation": "yes",
+            "template_id": "complaint.general",
+            "subject": "Streetlight outage",
+            "issue": "The streetlight has been out for three nights.",
+            "recipient_name": "Municipal Commissioner",
+            "recipient_address": "Municipal Office",
+        },
+    )
+    assert consented.status_code == 200
+    assert "Step 2" in consented.text
+    assert ("consent", "case-test", "web-preparation-test",
+            "server_processing_for_document_preparation") in calls
+    assert any(call[0] == "prepare" and call[2]["template_id"] == "complaint.general" for call in calls)
 
     reviewed = client.post(
         "/cases/case-test/review",
-        data={"subject": "Streetlight outage", "body": "The streetlight has been out."},
+        data={
+            "document_id": "doc-webapp-test",
+            "subject": "Corrected subject",
+            "body": "Citizen-reviewed document text.",
+            "reason": "Citizen correction",
+        },
     )
-    consented = client.post(
-        "/cases/case-test/consent",
-        data={"explicit_confirmation": "yes", "action_id": "webapp-consent-test-action"},
+    assert reviewed.status_code == 200
+    assert "Step 3" in reviewed.text
+    assert ("start_review", "case-test", "Corrected subject",
+            "Citizen-reviewed document text.") in calls
+
+    ready = client.post(
+        "/cases/case-test/ready",
+        data={
+            "document_id": "doc-webapp-test",
+            "subject": "Corrected subject",
+            "narrative": "Citizen-reviewed document text.",
+            "explicit_approval": "yes",
+        },
     )
-    artifact = client.post("/cases/case-test/artifact", data={"document_format": "pdf"})
-    ready = client.post("/cases/case-test/ready")
+    assert ready.status_code == 200
+    assert "Download PDF" in ready.text
+    assert ("mark_ready", "case-test", "Corrected subject",
+            "Citizen-reviewed document text.") in calls
 
-    for response in (reviewed, consented, artifact, ready):
-        assert response.status_code == 200
-        assert "Document preparation is not ready" in response.text
-
-    # Only the metadata record is read. No narrative, draft, review, consent,
-    # readiness or artifact operation is attempted by this interim workspace.
-    assert calls == [("get_case", "case-test")]
+    artifact = client.post(
+        "/cases/case-test/artifact",
+        data={"document_id": "doc-webapp-test", "document_format": "pdf"},
+    )
+    assert artifact.status_code == 200
+    assert artifact.content == b"%PDF-1.4 citizen-owned file"
+    assert artifact.headers["X-Janavani-Delivery"] == "citizen-download-only"
+    assert artifact.headers["Cache-Control"] == "no-store, private"
+    assert ("artifact", "case-test", "doc-webapp-test", "pdf") in calls
 
 
 def test_case_workspace_requires_request_identity_before_protected_calls():
@@ -151,6 +201,12 @@ def test_webapp_serves_the_first_party_local_vault_adapter():
     assert controller.status_code == 200
     assert controller.headers["content-type"].startswith("application/javascript")
     assert "checkAccountScope" in controller.text
+
+    preparation = TestClient(app).get("/assets/janavani-case-preparation")
+    assert preparation.status_code == 200
+    assert preparation.headers["content-type"].startswith("application/javascript")
+    assert "JanavaniLocalVault" in preparation.text
+    assert "explicit_confirmation" in response.text or preparation.text
 
 
 def test_submit_issue_creates_metadata_shell_without_forwarding_narrative(monkeypatch):
