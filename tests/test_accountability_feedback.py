@@ -71,10 +71,10 @@ def test_feedback_summary_excludes_individual_narratives(monkeypatch):
                 FakeRecord(3, "CASE-IDENTIFIER-DO-NOT-EXPOSE", "2026-10-29T12:01:00Z"),
             ]
 
-    monkeypatch.setattr(feedback_router, "_capability", lambda: FakeCapability())
     monkeypatch.setenv("JANAVANI_INTERFACE_TOKENS", "test-interface-token")
     app = FastAPI()
     app.include_router(feedback_router.router)
+    app.dependency_overrides[feedback_router._capability] = lambda: FakeCapability()
 
     response = TestClient(app).get(
         "/api/v1/feedback/summary/KL-TVM-01",
@@ -90,3 +90,43 @@ def test_feedback_summary_excludes_individual_narratives(monkeypatch):
     assert "recent_sanitized_comments" not in body
     assert "PERSONAL-DRAFT-DO-NOT-EXPOSE" not in response.text
     assert "CASE-IDENTIFIER-DO-NOT-EXPOSE" not in response.text
+
+
+def test_feedback_api_reuses_one_repository_for_submit_and_summary(monkeypatch):
+    from src.web import feedback_router
+    from src.storage.repositories.accountability_feedback import InMemoryAccountabilityFeedbackRepository
+
+    repository = InMemoryAccountabilityFeedbackRepository()
+    calls = 0
+
+    def create_repository():
+        nonlocal calls
+        calls += 1
+        return repository
+
+    monkeypatch.setattr(feedback_router, "create_accountability_feedback_repository", create_repository)
+    monkeypatch.setenv("JANAVANI_INTERFACE_TOKENS", "test-interface-token")
+    app = FastAPI()
+    app.include_router(feedback_router.router)
+    client = TestClient(app)
+    headers = {"X-Janavani-Interface-Token": "test-interface-token"}
+
+    submitted = client.post(
+        "/api/v1/feedback/submit",
+        headers=headers,
+        json={
+            "office_id": "KL-TVM-01",
+            "department_name": "Revenue",
+            "service_rating": 5,
+            "citizen_comment": "Service was completed on time.",
+        },
+    )
+    assert submitted.status_code == 200
+    summary = client.get(
+        "/api/v1/feedback/summary/KL-TVM-01",
+        headers=headers,
+    )
+    assert summary.status_code == 200
+    assert summary.json()["aggregate_telemetry"]["total_reviews_count"] == 1
+    assert summary.json()["aggregate_telemetry"]["rating_counts"]["5"] == 1
+    assert calls == 1

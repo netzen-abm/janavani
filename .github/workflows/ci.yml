@@ -223,7 +223,7 @@ jobs:
             civic_cases civic_case_events civic_case_consents
             civic_case_evidence_refs civic_case_document_refs
             civic_case_submissions civic_case_audit evidence_objects
-            document_artifacts external_identity_links
+            document_artifacts accountability_feedback external_identity_links
             janavani_delegation_grants janavani_service_identity_policies
           )
           for table in "${tables[@]}"; do
@@ -264,6 +264,7 @@ jobs:
               'civic_case_audit',
               'evidence_objects',
               'document_artifacts',
+              'accountability_feedback',
               'janavani_delegation_grants',
               'janavani_service_identity_policies'
             ]

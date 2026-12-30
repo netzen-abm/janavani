@@ -60,6 +60,8 @@ def _valid_production_environment() -> dict[str, str]:
         "JANAVANI_CONSENT_REPOSITORY_PROVIDER": "postgres",
         "JANAVANI_ARTIFACT_BLOB_PROVIDER": "s3",
         "JANAVANI_EXTERNAL_IDENTITY_LINKS_REPOSITORY_PROVIDER": "postgres",
+        "JANAVANI_ACCOUNTABILITY_FEEDBACK_REPOSITORY_PROVIDER": "postgres",
+        "JANAVANI_ACCOUNTABILITY_FEEDBACK_DSN": "postgresql://janavani_feedback_service:example",
         "JANAVANI_POSTGRES_DSN": "postgresql://example",
         "JANAVANI_IDENTITY_LINKS_DSN": "postgresql://identity-role.example",
         "JANAVANI_ARTIFACT_S3_BUCKET": "janavani-artifacts",
@@ -81,6 +83,7 @@ def test_render_canonical_api_declares_production_persistence_and_identity_gates
         "JANAVANI_EVIDENCE_REPOSITORY_PROVIDER": "postgres",
         "JANAVANI_AUTHORITY_REPOSITORY_PROVIDER": "postgres",
         "JANAVANI_CONSENT_REPOSITORY_PROVIDER": "postgres",
+        "JANAVANI_ACCOUNTABILITY_FEEDBACK_REPOSITORY_PROVIDER": "postgres",
         "JANAVANI_EXTERNAL_IDENTITY_LINKS_REPOSITORY_PROVIDER": "postgres",
         "JANAVANI_ARTIFACT_BLOB_PROVIDER": "s3",
         "JANAVANI_CITIZEN_DOCUMENT_FORMAT_REPOSITORY_PROVIDER": "postgres",
@@ -91,6 +94,7 @@ def test_render_canonical_api_declares_production_persistence_and_identity_gates
 
     required_secrets = (
         "JANAVANI_POSTGRES_DSN",
+        "JANAVANI_ACCOUNTABILITY_FEEDBACK_DSN",
         "JANAVANI_IDENTITY_LINKS_DSN",
         "JANAVANI_ARTIFACT_S3_BUCKET",
         "JANAVANI_CITIZEN_DOCUMENT_FORMAT_DSN",
@@ -104,3 +108,17 @@ def test_render_canonical_api_declares_production_persistence_and_identity_gates
 
     assert "JANAVANI_IDENTITY_ASSERTION_ISSUER" in api_service
     assert "JANAVANI_IDENTITY_ASSERTION_AUDIENCE" in api_service
+
+
+def test_production_requires_postgres_accountability_feedback_provider():
+    environ = _valid_production_environment()
+    environ.pop("JANAVANI_ACCOUNTABILITY_FEEDBACK_REPOSITORY_PROVIDER")
+    with pytest.raises(RuntimeConfigurationError, match="JANAVANI_ACCOUNTABILITY_FEEDBACK_REPOSITORY_PROVIDER"):
+        validate_runtime_configuration(environment="production", environ=environ)
+
+
+def test_production_requires_dedicated_accountability_feedback_dsn():
+    environ = _valid_production_environment()
+    environ.pop("JANAVANI_ACCOUNTABILITY_FEEDBACK_DSN")
+    with pytest.raises(RuntimeConfigurationError, match="JANAVANI_ACCOUNTABILITY_FEEDBACK_DSN"):
+        validate_runtime_configuration(environment="production", environ=environ)

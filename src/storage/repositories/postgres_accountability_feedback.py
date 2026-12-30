@@ -49,10 +49,38 @@ class PostgresAccountabilityFeedbackRepository:
                         "Feedback database connection must use the LOGIN, NO-SUPERUSER, "
                         "NO-BYPASSRLS janavani_feedback_service role"
                     )
-                cursor.execute("SELECT to_regclass('public.accountability_feedback')")
-                if cursor.fetchone()[0] is None:
+                cursor.execute(
+                    """
+                    SELECT c.relrowsecurity, c.relforcerowsecurity,
+                           has_schema_privilege(current_user, 'public', 'USAGE'),
+                           has_table_privilege(current_user, 'public.accountability_feedback', 'SELECT'),
+                           has_table_privilege(current_user, 'public.accountability_feedback', 'INSERT'),
+                           has_table_privilege(current_user, 'public.accountability_feedback', 'UPDATE'),
+                           has_table_privilege(current_user, 'public.accountability_feedback', 'DELETE'),
+                           has_table_privilege(current_user, 'public.accountability_feedback', 'TRUNCATE')
+                    FROM pg_class c
+                    WHERE c.oid = to_regclass('public.accountability_feedback')
+                    """
+                )
+                privileges = cursor.fetchone()
+                if privileges is None:
                     raise RuntimeError(
                         "accountability_feedback schema is missing; apply its migration first"
+                    )
+                (
+                    rls_enabled, rls_forced, schema_usage, can_select, can_insert,
+                    can_update, can_delete, can_truncate,
+                ) = privileges
+                if not rls_enabled or not rls_forced:
+                    raise RuntimeError(
+                        "Accountability feedback requires ENABLE and FORCE ROW LEVEL SECURITY"
+                    )
+                if (
+                    not schema_usage or not can_select or not can_insert
+                    or can_update or can_delete or can_truncate
+                ):
+                    raise RuntimeError(
+                        "Feedback service role must have schema USAGE and SELECT/INSERT only"
                     )
 
     def save(self, feedback: AccountabilityFeedback) -> AccountabilityFeedback:

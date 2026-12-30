@@ -20,12 +20,16 @@ services:
         value: postgres
       - key: JANAVANI_CONSENT_REPOSITORY_PROVIDER
         value: postgres
+      - key: JANAVANI_ACCOUNTABILITY_FEEDBACK_REPOSITORY_PROVIDER
+        value: postgres
       - key: JANAVANI_EXTERNAL_IDENTITY_LINKS_REPOSITORY_PROVIDER
         value: postgres
       - key: JANAVANI_ARTIFACT_BLOB_PROVIDER
         value: s3
       - key: JANAVANI_CITIZEN_DOCUMENT_FORMAT_REPOSITORY_PROVIDER
         value: postgres
+      - key: JANAVANI_ACCOUNTABILITY_FEEDBACK_DSN
+        sync: false
       - key: JANAVANI_POSTGRES_DSN
         sync: false
       - key: JANAVANI_IDENTITY_LINKS_DSN
@@ -119,10 +123,14 @@ services:
         value: postgres
       - key: JANAVANI_CONSENT_REPOSITORY_PROVIDER
         value: postgres
+      - key: JANAVANI_ACCOUNTABILITY_FEEDBACK_REPOSITORY_PROVIDER
+        value: postgres
       - key: JANAVANI_EXTERNAL_IDENTITY_LINKS_REPOSITORY_PROVIDER
         value: postgres
       - key: JANAVANI_ARTIFACT_BLOB_PROVIDER
         value: s3
+      - key: JANAVANI_ACCOUNTABILITY_FEEDBACK_DSN
+        sync: false
       - key: JANAVANI_POSTGRES_DSN
         sync: false
       - key: JANAVANI_IDENTITY_LINKS_DSN
