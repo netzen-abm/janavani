@@ -60,8 +60,6 @@ def test_case_api_enforces_authenticated_ownership_and_preserves_delivery_truth(
     assert create.json()["status"] == "draft"
 
     assert client.get(f"/civic/cases/{case_id}", headers=_auth_header("principal-2")).status_code == 404
-    review = client.post(f"/civic/cases/{case_id}/review", headers=_auth_header(), json={"subject": "Delayed public service", "narrative": "The requested service has not been delivered."})
-    assert review.status_code == 200, review.json()
     missing_grant = client.post(
         f"/civic/cases/{case_id}/consent",
         headers=_auth_header(),
@@ -78,6 +76,8 @@ def test_case_api_enforces_authenticated_ownership_and_preserves_delivery_truth(
         },
     )
     assert consent.status_code == 200, consent.json()
+    review = client.post(f"/civic/cases/{case_id}/review", headers=_auth_header(), json={"subject": "Delayed public service", "narrative": "The requested service has not been delivered."})
+    assert review.status_code == 200, review.json()
     ready = client.post(f"/civic/cases/{case_id}/ready", headers=_auth_header(), json={})
     assert ready.status_code == 200 and ready.json()["status"] == "ready"
     submitting = client.post(f"/civic/cases/{case_id}/submitting", headers=_auth_header(), json={})
@@ -113,7 +113,7 @@ def test_explicit_consent_requires_confirmation_and_uses_canonical_capability() 
     )
     assert created.status_code == 200
     case_id = created.json()["case_id"]
-    reviewed = client.post(
+    denied_review = client.post(
         f"/civic/cases/{case_id}/review",
         headers=_auth_header("principal-explicit-consent"),
         json={
@@ -121,7 +121,7 @@ def test_explicit_consent_requires_confirmation_and_uses_canonical_capability() 
             "narrative": "The streetlight has been out for three nights.",
         },
     )
-    assert reviewed.status_code == 200, reviewed.json()
+    assert denied_review.status_code == 403
 
     denied = client.post(
         f"/civic/cases/{case_id}/explicit-consent",
@@ -137,8 +137,19 @@ def test_explicit_consent_requires_confirmation_and_uses_canonical_capability() 
     )
     assert consent.status_code == 200, consent.json()
     assert consent.json()["consent_recorded"] is True
-    assert consent.json()["status"] == "review"
+    assert consent.json()["status"] == "draft"
     assert consent.json()["delivery"] == "citizen_download_and_self_send"
+
+    reviewed = client.post(
+        f"/civic/cases/{case_id}/review",
+        headers=_auth_header("principal-explicit-consent"),
+        json={
+            "subject": "Streetlight outage",
+            "narrative": "The streetlight has been out for three nights.",
+        },
+    )
+    assert reviewed.status_code == 200, reviewed.json()
+    assert reviewed.json()["status"] == "review"
 
 
 
