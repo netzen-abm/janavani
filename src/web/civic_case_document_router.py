@@ -95,11 +95,13 @@ async def generate_document_artifact(case_id: str, request: ArtifactRequest, con
         case = CAPABILITY.get_owned(case_id, identity=context)
         if case is None:
             raise LookupError("Case not found")
-        if case.status.value != "ready":
-            raise ValueError("The citizen must approve the reviewed Case before downloading")
-        draft = DOCUMENT_REVIEW.get_owned(request.document_id, identity=context)
+        draft = DOCUMENT_REVIEW.get_owned(
+            request.document_id, identity=context
+        )
         if draft is None or draft.case_id != case_id:
             raise LookupError("Document draft not found")
+        if case.status.value != "ready":
+            raise ValueError("The citizen must approve the reviewed Case before downloading")
         payload = render_artifact_payload(draft, request.document_format)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Document draft not found") from exc
