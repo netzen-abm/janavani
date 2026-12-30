@@ -33,6 +33,23 @@ def create_canonical_app() -> FastAPI:
     app.include_router(civic_draft_router)
     app.include_router(citizen_document_formats_router)
 
+    @app.middleware("http")
+    async def rotate_authenticated_assertion(request, call_next):
+        """Return the one-use successor only to the trusted WebApp service."""
+        response = await call_next(request)
+        successor = getattr(request.state, "janavani_identity_assertion", None)
+        if successor:
+            response.headers["X-Janavani-Next-Assertion"] = successor
+            response.headers["X-Janavani-Identity-Expires"] = str(
+                request.state.janavani_identity_expires_at
+            )
+            response.headers["Cache-Control"] = "no-store, private"
+            response.headers["Vary"] = "Authorization"
+        elif getattr(request.state, "janavani_identity_rotation_expired", False):
+            response.headers["X-Janavani-Identity-Expired"] = "true"
+            response.headers["Cache-Control"] = "no-store, private"
+        return response
+
     @app.api_route("/", methods=["GET", "HEAD"], tags=["Platform"])
     async def root() -> dict[str, object]:
         """Return a truthful service landing response instead of a root 404."""
