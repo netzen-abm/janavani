@@ -49,6 +49,10 @@
         field("requested-documents").required = true;
         field("preparation-jurisdiction").required = true;
       }
+      if (caseType === "other") {
+        field("requested-conditions").required = true;
+        field("preparation-jurisdiction").required = true;
+      }
       ready = true;
       setStatus("Local draft loaded. You can edit it before consenting to server processing.");
     } catch (error) {
