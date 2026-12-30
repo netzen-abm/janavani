@@ -103,6 +103,7 @@ def web_state(monkeypatch):
     monkeypatch.setattr(civic_case_lifecycle_router, "_CIVIC_ACTION", composition.civic_action)
     monkeypatch.setattr(civic_case_lifecycle_router, "CONSENT", composition.consent_capability)
     monkeypatch.setattr(civic_case_document_router, "CIVIC_ACTION", composition.civic_action)
+    monkeypatch.setattr(civic_case_document_router, "CAPABILITY", composition.case_capability)
     monkeypatch.setattr(civic_case_document_router, "CONSENT", composition.consent_capability)
     monkeypatch.setattr(civic_case_document_router, "DOCUMENT_REVIEW", composition.document_review_capability)
     os.environ["JANAVANI_IDENTITY_ASSERTION_SECRET"] = SECRET
