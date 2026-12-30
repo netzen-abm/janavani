@@ -1,10 +1,7 @@
 """Citizen case-workspace routes; canonical API owns lifecycle and authorization."""
 from __future__ import annotations
 
-from uuid import uuid4
-
-from fastapi.responses import Response
-from fasthtml.common import A, Button, Div, Form, H2, H3, Input, Label, P, Select, Option, Textarea, Titled
+from fasthtml.common import A, Div, H2, P, Titled
 from starlette.requests import Request
 
 from src.webapp.services.api_client import client_for_request
