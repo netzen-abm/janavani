@@ -14,6 +14,7 @@ class FakeCursor:
         return False
 
     def execute(self, sql, params=()):
+        self.db.statements.append(str(sql))
         upper = sql.upper()
         if "WHERE SUBJECT_ID" in upper:
             self.rows = [item for item in self.db.items.values() if item[1] == params[0]]
@@ -58,6 +59,7 @@ class FakeConnection:
 class FakeDb:
     def __init__(self):
         self.items = {}
+        self.statements = []
 
 
 def make_consent():
@@ -83,3 +85,11 @@ def test_postgres_consent_round_trip_and_subject_listing():
     repository.save(consent)
     assert repository.get("consent-1") == consent
     assert repository.list_for_subject("citizen-1") == [consent]
+
+
+def test_postgres_consent_repository_construction_performs_no_schema_ddl():
+    db = FakeDb()
+
+    PostgresConsentRepository(connection_factory=lambda: FakeConnection(db))
+
+    assert db.statements == []
