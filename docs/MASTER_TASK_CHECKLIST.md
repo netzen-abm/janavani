@@ -11,6 +11,59 @@
 
 > **Completion rule:** A task is not COMPLETE merely because code or documentation exists. Engineering completion requires implementation, tests, repository verification, security/privacy review where applicable, functional verification, and evidence. Design completion is explicitly labelled DESIGN COMPLETE and must not be confused with implementation completion.
 
+## 0E. LIVE RE-VERIFICATION — 30 DECEMBER 2026
+
+**Purpose:** Reconcile the checklist with the live GitHub state and the exact candidate source/runtime evidence inspected on 30 December 2026. This checkpoint supersedes stale candidate SHA and branch-count references in earlier dated notes; historical entries are retained for traceability.
+
+### Repository and release control — verified live
+- Default branch: `main` at `ff3600670065bd5af6008a6edaab22bf20fb9392`.
+- Physical branch inventory: exactly **eight** refs. No branch was created, merged, archived, force-moved or deleted during this checkpoint.
+  1. `main` — `ff3600670065bd5af6008a6edaab22bf20fb9392`
+  2. `integration/canonical-platform` — `74df4120af8ead3f295f3cbea19494d29b5721b4`
+  3. `feat/canonical-case-kernel` — `4edf689c542d830eef67e9a1a0ad080b7a5f2909`
+  4. `feat/canonical-civic-action-vertical-slice` — `4f20aa6cde28fc11ad2b2ce1e64617c076edb8e2`
+  5. `feat/canonical-sos-contract` — `f0d13772f58aef5e10bd84037897247e2935b725`
+  6. `feat/capability-scoped-consent-agent-enforcement` — `3a2736b4bc6882493595e2404c11d67cce4680b5`
+  7. `audit/postgres-provider-production-gates` — `5fbb59b9cc9ecb794a269352831df4cfa52b97da`
+  8. `chore/ecosystem-shared-capability-infrastructure` — `5101aa663a93d200ec8a67b9d2933d5794ff346c`
+- PR [#226](https://github.com/netzen-abm/janavani/pull/226) is **OPEN / DRAFT / UNMERGED**, base `main`, head `feat/canonical-civic-action-vertical-slice` at `4f20aa6cde28fc11ad2b2ce1e64617c076edb8e2`; current diff: 178 files, 467 commits ahead.
+- Exact-head workflow runs observed as successful: CI `52712146852`; Architecture Guard `52712146849`; Dependency Review `52712146881`; Security CI `52712146832`; Decentralized Capability Verification `52712146911`; Docker `52712146891`; Preview Deployment Acceptance `52712146946`.
+- Five inline review threads exist: four resolved and one still unresolved. The outstanding P1 thread is on `render.yaml` and concerns durable Case storage/runtime configuration. All recorded review submissions are COMMENTED; no independent APPROVED review is present.
+- The earlier 0D entry names candidate head `6763f00c0b1995a91dbacb744c5e7f31cca094d9`; that is not the live PR head now. Use this 0E SHA as the current repository baseline.
+
+### WebApp and document journey — implemented components, integration still blocked
+- `src/webapp/assets/janavani-local-vault.js` stores local drafts in browser IndexedDB. The UI discloses that the browser store is not encrypted by Janavani.
+- `POST /submit-issue` creates an owner-scoped metadata-only Case shell. It deliberately does not transmit the narrative; the browser controller associates the Case ID with the local draft and then stops.
+- The Case workspace's `GET /cases/{case_id}/prepare` calls the API document-draft GET route without supplying the local draft. The shell contains an empty narrative, so this is not a complete local-draft → canonical document path.
+- The API already has a template-backed `POST /civic/cases/{case_id}/document/draft` route that uses the shared `LetterDraftingCapability`. However, the WebApp local-draft journey does not call it, and that route does not itself enforce a prior request-scoped acknowledgement for sending the local narrative to server processing.
+- `CaseContentRepository` is explicitly a non-durable content boundary; the candidate includes an in-memory implementation. The document-review contract also includes an in-memory provider, and the current candidate PR body identifies document-review persistence as memory-only. These are not restart-safe acceptance evidence.
+- **Decision:** do not connect browser-local narratives to the server-backed Case document route until the consent-before-transfer boundary and a reviewed, owner-scoped, durable staging provider are verified. Do not disguise process memory as device storage or durable Case persistence. Keep document generation/download separate from external submission.
+
+### Identity, persistence and deployment — gates remain open
+- Candidate API identity is carried as a request-scoped signed Bearer assertion from the WebApp session cookie; protected routes fail closed without it. Source/tests are not proof that the trusted identity gateway and production assertion/replay configuration are operating in the deployed environment.
+- The Render workspace inspection found no managed PostgreSQL or Key Value/Redis instances. The live Render `JanaVani` service still tracks `main` at `ff3600670065bd5af6008a6edaab22bf20fb9392`. The three candidate preview services are separate from production; preview evidence does not authorize production activation.
+- No production Blueprint sync, paid-resource provisioning, database role/migration, environment-variable change or production deployment was performed.
+- Keep the unresolved PR #226 P1 durable Case-storage review thread open until approved PostgreSQL, least-privilege roles/RLS, replay protection, identity, backup/restore and restart-recovery evidence exist on a controlled staging target.
+
+### Telegram runtime — webhook candidate, polling hazard on main
+- On the candidate branch, `src/bot_telegram.py` fails closed rather than starting polling, and candidate `render.yaml` declares a separate webhook service.
+- On `main`, `src/bot_telegram.py` still calls `application.run_polling(drop_pending_updates=True)`, and `render.yaml` still declares `janavani-telegram` with `python src/bot_telegram.py`. Do not sync or deploy that main-branch worker declaration.
+- Exact-head Preview Deployment Acceptance passed its CI webhook/inbox/replay checks. This is not proof of production worker completion, PostgreSQL outage recovery, restart recovery or production failure isolation.
+- Webhook and long-polling adapters may coexist in source code, but Telegram exposes them as mutually exclusive update-delivery modes for one bot token. Never run them concurrently for the same token. Webhook remains the selected mode for current testing; a future switch to polling must be a controlled stop → delete webhook without dropping pending updates → start exactly one poller sequence, with the reverse sequence for returning to webhook.
+
+### WordPress and shared drafting scope
+- WordPress remains the explanatory/navigation and handoff surface; the interactive Case/document workflow remains in the independent WebApp/Dynamic Web runtimes. No WordPress navigation or content was changed in this checkpoint.
+- The candidate retains one shared, template-backed drafting capability for civic letters, complaints, RTI, petitions, representations and contracts. Do not create micro-skills or a second drafting engine.
+- Citizen-specific reusable structural formats remain subject to the separate owner-isolation, explicit-save, delete and restart-durability gates. Do not store completed drafts, personal data or sensitive narratives as training examples. User-approved, privacy-reviewed outputs may inform a curated, versioned, source-checked evaluation/template corpus; automated model training is not established by the current source.
+
+### Next two proof actions
+1. Resolve the P1 durable Case-storage gate on PR #226 and prove identity, RLS/owner isolation, request-scoped consent, restart recovery and the browser-local → Case → review → PDF/DOCX path on the exact candidate in staging.
+2. Prove Telegram webhook delivery completion, duplicate/replay idempotency, PostgreSQL failure/restart/retry/dead-letter behavior and Web/API failure isolation on an approved staging runtime; keep polling disabled.
+
+**Release decision:** retain the eight verified refs; keep PR #226 Draft; do not merge, sync the production Blueprint, enable polling, provision paid services or change production until the above gates and independent approval pass.
+
+---
+
 ## 0D. CURRENT EXECUTION UPDATE — 30 DECEMBER 2026
 
 **Scope:** Exact-head verification and bounded implementation of canonical Accountability Feedback persistence. This checkpoint records candidate evidence only; it does not authorise production activation.
