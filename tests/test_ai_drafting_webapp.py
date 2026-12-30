@@ -61,6 +61,43 @@ def test_ai_drafting_page_is_registered_and_explains_remote_processing():
     assert "Generate preview" in response.text
 
 
+def test_transient_preview_offers_browser_local_download_and_print_to_pdf(monkeypatch):
+    import src.webapp.ai_drafting as drafting
+    from src.webapp.main import app
+
+    class Client:
+        def preview_civic_draft(self, payload):
+            return {
+                "template_id": payload["template_id"],
+                "template_version": 1,
+                "ai_used": False,
+                "ai_status": "not_requested",
+                "message": "Temporary preview only.",
+                "draft_body": "Synthetic civic draft body.",
+                "persistence": "not_persisted",
+                "submission": "not_submitted",
+            }
+
+    monkeypatch.setattr(drafting, "client_for_request", lambda request: Client())
+    response = TestClient(app).post(
+        "/ai-drafting/preview",
+        data={
+            "template_id": "complaint.general",
+            "issue": "Synthetic public-service issue.",
+            "preview_processing_consent": "yes",
+        },
+    )
+
+    assert response.status_code == 200
+    assert "Download text file" in response.text
+    assert "Print / Save as PDF" in response.text
+    assert "downloadJanavaniDraft()" in response.text
+    assert "printJanavaniDraft()" in response.text
+    assert "janavani-civic-draft.txt" in response.text
+    assert "temporary preview" in response.text.lower()
+    assert "not submitted" in response.text.lower()
+
+
 def test_webapp_sends_consented_deterministic_preview_without_identity(monkeypatch):
     import src.webapp.ai_drafting as drafting
     from src.webapp.main import app
