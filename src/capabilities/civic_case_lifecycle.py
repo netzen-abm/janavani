@@ -1,11 +1,12 @@
 """Civic Case lifecycle operations split from the main capability."""
 from __future__ import annotations
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from uuid import uuid4
+
 from src.access.authorization import AuthorizationDecision, AuthorizationRequest, authorize
+from src.capabilities.civic_case_contract import CivicCaseResult
 from src.core.civic_case import CaseEventType, CivicCase
 from src.core.execution import CapabilityExecutionContext
-from src.capabilities.civic_case_contract import CivicCaseResult
 from src.identity.context import IdentityContext
 
 class CivicCaseLifecycleMixin:
@@ -81,7 +82,7 @@ class CivicCaseLifecycleMixin:
             identity, capability, action, resource_id=case.case_id,
             high_risk=high_risk, explicit_user_approval=explicit_user_approval,
         )
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         kwargs: dict[str, object] = {"event_id": f"event-{uuid4().hex}", "occurred_at": now,
                                      "actor_id": identity.principal.principal_id}
         if action in {"case:report_sent", "case:report_response", "case:report_no_response", "case:acknowledge",
@@ -119,7 +120,7 @@ class CivicCaseLifecycleMixin:
             return
         if execution_context.identity.principal.principal_id != identity.principal.principal_id:
             raise PermissionError("Execution identity does not match the authenticated identity")
-        if execution_context.capability_id != CAPABILITY_ID:
+        if execution_context.capability_id != CivicCaseLifecycleMixin.CAPABILITY_ID:
             raise ValueError("Execution capability does not match the Civic Case capability")
         if execution_context.action != action:
             raise ValueError("Execution action does not match the Civic Case operation")
