@@ -46,6 +46,22 @@ def _auth_header(principal_id: str = "principal-1") -> dict[str, str]:
     return {"Authorization": f"Bearer {encoded}.{signed}"}
 
 
+def _grant_preparation_consent(
+    case_id: str, *, principal_id: str = "principal-1", action_id: str | None = None
+):
+    response = client.post(
+        f"/civic/cases/{case_id}/explicit-consent",
+        headers=_auth_header(principal_id),
+        json={
+            "action_id": action_id or f"prepare-{case_id}",
+            "scope": "server_processing_for_document_preparation",
+            "explicit_confirmation": True,
+        },
+    )
+    assert response.status_code == 200, response.json()
+    return response
+
+
 @pytest.fixture()
 def web_state(monkeypatch):
     cases = InMemoryCivicCaseRepository()
@@ -120,18 +136,11 @@ def test_web_completes_case_evidence_consent_document_review_and_artifact(web_st
     assert attached.status_code == 200
     assert attached.json()["event"] == "evidence_added"
 
-    consent = client.post(
-        f"/civic/cases/{case_id}/explicit-consent",
-        headers=_auth_header(),
-        json={
-            "action_id": "web-e2e-preparation-consent-1",
-            "scope": "office:office-e2e",
-            "explicit_confirmation": True,
-        },
+    consent = _grant_preparation_consent(
+        case_id, action_id="web-e2e-preparation-consent-1"
     )
-    assert consent.status_code == 200, consent.json()
     assert consent.json()["consent_recorded"] is True
-    assert consent.json()["scope"] == "office:office-e2e"
+    assert consent.json()["scope"] == "server_processing_for_document_preparation"
     grants = consents.list_for_subject("principal-1")
     assert len(grants) == 1
     assert grants[0].purpose == "document_preparation"
@@ -204,6 +213,7 @@ def test_web_rti_drafting_requires_records_and_uses_shared_template(web_state):
     )
     assert created.status_code == 200, created.json()
     case_id = created.json()["case_id"]
+    _grant_preparation_consent(case_id)
 
     incomplete = client.post(
         f"/civic/cases/{case_id}/document/draft",
@@ -253,6 +263,7 @@ def test_web_contract_draft_uses_same_civic_drafting_capability(web_state):
     )
     assert created.status_code == 200, created.json()
     case_id = created.json()["case_id"]
+    _grant_preparation_consent(case_id)
 
     prepared = client.post(
         f"/civic/cases/{case_id}/document/draft",
@@ -275,6 +286,84 @@ def test_web_contract_draft_uses_same_civic_drafting_capability(web_state):
     assert "qualified legal review before signing" in prepared.json()["body"].lower()
     assert prepared.json()["submission"] == "not_submitted"
 
+
+
+def test_document_draft_endpoints_fail_closed_without_case_bound_preparation_consent(web_state):
+    cases, _, _, reviews, _ = web_state
+    created = client.post(
+        "/civic/cases",
+        headers=_auth_header(),
+        json={
+            "case_type": "complaint",
+            "subject": "Drainage blockage",
+            "narrative": "A public drain is blocked and overflowing.",
+            "related_office_id": "office-e2e",
+        },
+    )
+    assert created.status_code == 200, created.json()
+    case_id = created.json()["case_id"]
+
+    get_draft = client.get(
+        f"/civic/cases/{case_id}/document/draft", headers=_auth_header()
+    )
+    assert get_draft.status_code == 403
+    assert "consent" in get_draft.json()["detail"].lower()
+
+    create_draft = client.post(
+        f"/civic/cases/{case_id}/document/draft",
+        headers=_auth_header(),
+        json={
+            "template_id": "complaint.general",
+            "subject": "Drainage blockage",
+            "issue": "A public drain is blocked and overflowing.",
+        },
+    )
+    assert create_draft.status_code == 403
+    assert reviews.get("doc-not-created") is None
+    assert cases.get(case_id).document_refs == []
+
+
+def test_document_review_and_artifact_are_bound_to_the_route_case(web_state):
+    _, _, _, reviews, _ = web_state
+    first = client.post(
+        "/civic/cases", headers=_auth_header(),
+        json={
+            "case_type": "complaint", "subject": "Road damage",
+            "narrative": "A road is damaged.", "related_office_id": "office-e2e",
+        },
+    )
+    second = client.post(
+        "/civic/cases", headers=_auth_header(),
+        json={
+            "case_type": "complaint", "subject": "Water outage",
+            "narrative": "Water supply stopped.", "related_office_id": "office-e2e",
+        },
+    )
+    assert first.status_code == 200 and second.status_code == 200
+    first_id, second_id = first.json()["case_id"], second.json()["case_id"]
+    _grant_preparation_consent(first_id)
+    _grant_preparation_consent(second_id)
+
+    draft = client.get(
+        f"/civic/cases/{first_id}/document/draft", headers=_auth_header()
+    )
+    assert draft.status_code == 200, draft.json()
+    document_id = draft.json()["document_id"]
+    assert reviews.get(document_id) is not None
+
+    cross_case_review = client.post(
+        f"/civic/cases/{second_id}/document/review",
+        headers=_auth_header(),
+        json={"document_id": document_id, "body": "Attempted cross-case edit."},
+    )
+    assert cross_case_review.status_code == 404
+
+    cross_case_artifact = client.post(
+        f"/civic/cases/{second_id}/document/artifact",
+        headers=_auth_header(),
+        json={"document_id": document_id, "document_format": "pdf"},
+    )
+    assert cross_case_artifact.status_code == 404
 
 def test_retired_document_package_endpoint_returns_410_without_body():
     response = client.post(
