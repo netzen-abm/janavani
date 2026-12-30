@@ -11,6 +11,8 @@
   field.disabled = true;
   const setStatus = (message) => { status.textContent = message; };
   const draftList = document.getElementById("local-draft-list");
+  const caseTypeField = document.getElementById("case-type");
+  const selectedCaseType = () => caseTypeField ? caseTypeField.value : "complaint";
   const newLocalId = () => "local-" + (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
   const refreshDraftList = async (selectedId = caseId) => {
     const drafts = await window.JanavaniLocalVault.listDrafts(scope);
@@ -45,6 +47,7 @@
     if (latest) {
       caseId = latest.case_id;
       field.value = latest.narrative || "";
+      if (caseTypeField) caseTypeField.value = latest.case_type || "complaint";
       setStatus("Your latest local draft was restored in this browser.");
     } else {
       setStatus("Drafts stay in this browser until you choose to create a Case.");
@@ -81,7 +84,8 @@
     const narrative = field.value;
     if (!writeScope || !writeCaseId) return;
     await window.JanavaniLocalVault.saveDraft(writeScope, {
-      case_id: writeCaseId, subject: "Civic complaint", narrative
+      case_id: writeCaseId, case_type: selectedCaseType(),
+      subject: "Civic complaint", narrative
     });
     setStatus("Draft saved in this browser. It is not a server backup.");
   };
@@ -100,12 +104,16 @@
     pendingSave = pendingSave.then(async () => {
       if (!writeScope || !writeCaseId) return;
       await window.JanavaniLocalVault.saveDraft(writeScope, {
-        case_id: writeCaseId, subject: "Civic complaint", narrative
+        case_id: writeCaseId, case_type: selectedCaseType(),
+        subject: "Civic complaint", narrative
       });
       setStatus("Draft saved in this browser. It is not a server backup.");
     }).catch(error => {
       setStatus("Local save failed. Do not navigate away. " + error.message);
     });
+  });
+  caseTypeField?.addEventListener("change", () => {
+    pendingSave = pendingSave.then(save).catch(error => setStatus("Local save failed. " + error.message));
   });
   window.addEventListener("focus", () => { checkAccountScope(); });
   document.addEventListener("visibilitychange", () => {
@@ -133,6 +141,7 @@
       if (!selected) throw new Error("Selected draft was not found.");
       caseId = selected.case_id;
       field.value = selected.narrative || "";
+      if (caseTypeField) caseTypeField.value = selected.case_type || "complaint";
       setStatus("Opened local draft. Changes save automatically in this browser.");
     } catch (error) {
       setStatus("Could not open draft. " + error.message);
@@ -173,11 +182,13 @@
       await window.JanavaniLocalVault.saveDraft(scope, {
         case_id: importedId,
         server_case_id: "",
+        case_type: String(draft.case_type || "complaint"),
         subject: String(draft.subject || "Imported civic draft"),
         narrative: draft.narrative
       });
       caseId = importedId;
       field.value = draft.narrative;
+      if (caseTypeField) caseTypeField.value = draft.case_type || "complaint";
       await refreshDraftList(importedId);
       setStatus("Draft imported into this browser. Review it before creating a Case.");
     } catch (error) {
@@ -197,6 +208,7 @@
         exported_at: new Date().toISOString(),
         draft: {
           case_id: draft.case_id,
+          case_type: draft.case_type || "complaint",
           subject: draft.subject,
           narrative: draft.narrative
         }
@@ -236,12 +248,13 @@
       const requestScope = scope;
       const requestCaseId = caseId;
       const requestNarrative = field.value;
+      const requestCaseType = selectedCaseType();
       const response = await fetch("/submit-issue", {
         method: "POST",
         credentials: "same-origin",
         headers: {"Content-Type": "application/x-www-form-urlencoded"},
         body: new URLSearchParams({
-          case_type: "complaint",
+          case_type: requestCaseType,
           local_draft_id: requestCaseId,
           local_vault_scope: requestScope
         })
@@ -252,7 +265,7 @@
       // that initiated this request, even if the browser account changed in flight.
       await window.JanavaniLocalVault.saveDraft(requestScope, {
         case_id: requestCaseId, server_case_id: created.case_id,
-        subject: "Civic complaint", narrative: requestNarrative
+        case_type: requestCaseType, subject: "Civic complaint", narrative: requestNarrative
       });
       const currentScope = await window.JanavaniLocalVault.resolveScope().catch(() => null);
       if (currentScope !== requestScope) {
@@ -265,7 +278,13 @@
         setStatus("Case shell created for the earlier draft. Reopen that draft to see its Case association.");
         return;
       }
-      setStatus("Case " + created.case_id + " created. Your complaint remains in this browser; only Case metadata was sent.");
+      setStatus("Case " + created.case_id + " created. Your draft remains in this browser; only Case metadata was sent.");
+      const next = document.createElement("a");
+      next.href = "/cases/" + encodeURIComponent(created.case_id) +
+        "/prepare?draft_id=" + encodeURIComponent(requestCaseId);
+      next.textContent = "Continue to prepare your document";
+      next.className = "button-primary";
+      status.append(document.createTextNode(" "), next);
     } catch (error) {
       setStatus("Case not created or linked. Your local draft remains in this browser. " + error.message);
     }
