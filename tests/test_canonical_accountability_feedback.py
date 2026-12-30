@@ -53,3 +53,22 @@ def test_disallowed_feedback_is_rejected():
             rating=2,
             issue="The officer is an idiot",
         )
+
+
+def test_office_identifier_rejects_free_text():
+    with pytest.raises(ValueError, match="format-valid office identifier"):
+        make_capability().record(
+            office_id="My home address is Example Street",
+            rating=4,
+            issue="The service was delayed.",
+        )
+
+
+def test_source_channel_rejects_free_text():
+    with pytest.raises(ValueError, match="short channel identifier"):
+        make_capability().record(
+            office_id="KL-TVM-01",
+            rating=4,
+            issue="The service was delayed.",
+            source_channel="my personal phone number",
+        )

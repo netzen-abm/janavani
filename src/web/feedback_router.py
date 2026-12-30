@@ -2,9 +2,9 @@
 from __future__ import annotations
 
 import os
+from threading import Lock
 from typing import Any
 
-from threading import Lock
 from fastapi import APIRouter, Depends, HTTPException, Request, Security
 from fastapi.security.api_key import APIKeyHeader
 
@@ -46,7 +46,7 @@ def _capability(request: Request) -> AccountabilityFeedbackCapability:
 
 
 @router.post("/submit", response_model=dict[str, Any])
-async def submit_anonymous_office_rating(
+async def submit_office_feedback(
     payload: OfficeFeedbackSchema,
     token: str = Security(verify_client_token),
     capability: AccountabilityFeedbackCapability = Depends(_capability),
@@ -61,7 +61,7 @@ async def submit_anonymous_office_rating(
         source_channel="web",
     )
     return {
-        "status": "FEEDBACK_ACCEPTED_ANONYMOUSLY",
+        "status": "FEEDBACK_ACCEPTED",
         "feedback_id": feedback.feedback_id,
         "office_targeted": feedback.office_id,
     }

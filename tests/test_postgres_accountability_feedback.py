@@ -58,10 +58,12 @@ def test_postgres_feedback_round_trip_and_restricted_role():
 
         repository = PostgresAccountabilityFeedbackRepository(dsn=feedback_dsn)
         capability = AccountabilityFeedbackCapability(repository)
+        private_narrative = "Private citizen narrative with contact@example.test and CASE-PII-123"
         first = capability.record(
             office_id="TEST-ULB-01",
             rating=5,
-            issue="The service request was completed on time.",
+            issue=private_narrative,
+            department_name="Free-form department label",
             actor_ref="private-principal-not-persisted",
             source_channel="web",
         )
@@ -78,8 +80,28 @@ def test_postgres_feedback_round_trip_and_restricted_role():
         assert loaded is not None
         assert loaded.office_id == "TEST-ULB-01"
         assert loaded.rating == 5
+        assert loaded.issue == ""
+        assert loaded.department_name is None
         assert loaded.actor_ref is None
         assert len(repository.list_for_office("TEST-ULB-01")) == 2
+
+        with admin.cursor() as cursor:
+            cursor.execute(
+                """
+                SELECT column_name FROM information_schema.columns
+                WHERE table_schema = 'public' AND table_name = 'accountability_feedback'
+                """
+            )
+            persisted_columns = {row[0] for row in cursor.fetchall()}
+            assert not {"issue", "department_name", "actor_ref"} & persisted_columns
+            cursor.execute(
+                "SELECT to_jsonb(f)::text FROM public.accountability_feedback f "
+                "WHERE feedback_id = %s",
+                (first.feedback_id,),
+            )
+            persisted_row = cursor.fetchone()[0]
+            assert private_narrative not in persisted_row
+            assert "contact@example.test" not in persisted_row
 
         with psycopg.connect(feedback_dsn) as service:
             with pytest.raises(psycopg.errors.InsufficientPrivilege):

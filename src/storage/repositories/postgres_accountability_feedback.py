@@ -7,13 +7,13 @@ from typing import Any, Callable
 from src.core.accountability_feedback import AccountabilityFeedback
 
 FEEDBACK_SERVICE_ROLE = "janavani_feedback_service"
-_FIELDS = (
-    "feedback_id, office_id, rating, issue, submitted_at, department_name, source_channel"
-)
+# Persist aggregate metadata only. Citizen commentary, actor references and
+# free-form department labels are intentionally not part of this schema.
+_FIELDS = "feedback_id, office_id, rating, submitted_at, source_channel"
 
 
 class PostgresAccountabilityFeedbackRepository:
-    """Persist feedback through a restricted, RLS-protected database role."""
+    """Persist feedback metrics through a restricted, RLS-protected database role."""
 
     def __init__(
         self, *, connection_factory: Callable[[], Any] | None = None, dsn: str | None = None
@@ -88,13 +88,14 @@ class PostgresAccountabilityFeedbackRepository:
             with connection.cursor() as cursor:
                 cursor.execute(
                     f"INSERT INTO public.accountability_feedback ({_FIELDS}) "
-                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    "VALUES (%s, %s, %s, %s, %s)",
                     (
                         feedback.feedback_id, feedback.office_id, feedback.rating,
-                        feedback.issue, feedback.submitted_at, feedback.department_name,
-                        feedback.source_channel,
+                        feedback.submitted_at, feedback.source_channel,
                     ),
                 )
+        # Return the caller's in-memory record for this request only. A later
+        # database read intentionally cannot recover narrative or department data.
         return feedback
 
     def get(self, feedback_id: str) -> AccountabilityFeedback | None:
@@ -120,10 +121,14 @@ class PostgresAccountabilityFeedbackRepository:
 
     @staticmethod
     def _hydrate(row) -> AccountabilityFeedback:
-        submitted_at = row[4].isoformat() if hasattr(row[4], "isoformat") else str(row[4])
-        # Actor references are deliberately not persisted in this feedback table.
+        submitted_at = row[3].isoformat() if hasattr(row[3], "isoformat") else str(row[3])
         return AccountabilityFeedback(
-            feedback_id=row[0], office_id=row[1], rating=row[2], issue=row[3],
-            submitted_at=submitted_at, department_name=row[5], actor_ref=None,
-            source_channel=row[6],
+            feedback_id=row[0],
+            office_id=row[1],
+            rating=row[2],
+            issue="",
+            submitted_at=submitted_at,
+            department_name=None,
+            actor_ref=None,
+            source_channel=row[4],
         )

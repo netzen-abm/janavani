@@ -122,6 +122,8 @@ def test_feedback_api_reuses_one_repository_for_submit_and_summary(monkeypatch):
         },
     )
     assert submitted.status_code == 200
+    assert submitted.json()["status"] == "FEEDBACK_ACCEPTED"
+    assert "ANONYMOUS" not in submitted.json()["status"]
     summary = client.get(
         "/api/v1/feedback/summary/KL-TVM-01",
         headers=headers,

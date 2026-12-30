@@ -1,5 +1,6 @@
--- Canonical accountability feedback persistence.
--- Apply only after provisioning the restricted janavani_feedback_service LOGIN role.
+-- Aggregate-only accountability feedback persistence.
+-- Provision janavani_feedback_service as LOGIN / NOSUPERUSER / NOBYPASSRLS first.
+-- Citizen narratives, actor references and free-form department labels are not stored.
 BEGIN;
 
 DO $$
@@ -17,12 +18,14 @@ $$;
 
 CREATE TABLE IF NOT EXISTS public.accountability_feedback (
     feedback_id text PRIMARY KEY,
-    office_id text NOT NULL,
+    office_id text NOT NULL CHECK (
+        office_id ~ '^[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}$'
+    ),
     rating smallint NOT NULL CHECK (rating BETWEEN 1 AND 5),
-    issue text NOT NULL CHECK (length(btrim(issue)) > 0),
     submitted_at timestamptz NOT NULL,
-    department_name text,
-    source_channel text
+    source_channel text CHECK (
+        source_channel IS NULL OR source_channel ~ '^[a-z0-9_-]{1,32}$'
+    )
 );
 
 CREATE INDEX IF NOT EXISTS accountability_feedback_office_time_idx
