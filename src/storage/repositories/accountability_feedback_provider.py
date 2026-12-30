@@ -10,7 +10,7 @@ from src.storage.repositories.accountability_feedback import (
     InMemoryAccountabilityFeedbackRepository,
 )
 
-SUPPORTED_PROVIDERS = frozenset({"memory", "jsonl"})
+SUPPORTED_PROVIDERS = frozenset({"memory", "jsonl", "postgres"})
 
 
 class AccountabilityFeedbackProviderConfigurationError(RuntimeError):
@@ -41,6 +41,17 @@ def create_accountability_feedback_repository(
 
     if selected == "memory":
         return InMemoryAccountabilityFeedbackRepository()
+
+    if selected == "postgres":
+        dsn = os.getenv("JANAVANI_ACCOUNTABILITY_FEEDBACK_DSN", "").strip()
+        if not dsn:
+            raise AccountabilityFeedbackProviderConfigurationError(
+                "JANAVANI_ACCOUNTABILITY_FEEDBACK_DSN is required for PostgreSQL feedback storage"
+            )
+        from src.storage.repositories.postgres_accountability_feedback import (
+            PostgresAccountabilityFeedbackRepository,
+        )
+        return PostgresAccountabilityFeedbackRepository(dsn=dsn)
 
     from src.storage.repositories.accountability_feedback_jsonl import (
         JsonlAccountabilityFeedbackRepository,
