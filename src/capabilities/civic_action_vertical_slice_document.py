@@ -71,11 +71,21 @@ class CivicActionDocuments:
     def review(self, request: DocumentReviewRequest, *, identity: IdentityContext):
         return self._deps.document_review_capability.edit(request, identity=identity)
 
-    def start_review(self, case_id: str, *, identity: IdentityContext):
-        return self._deps.case_capability.start_review(case_id, identity=identity)
+    def start_review(
+        self, case_id: str, *, identity: IdentityContext,
+        subject: str | None = None, narrative: str | None = None,
+    ):
+        return self._deps.case_capability.start_review(
+            case_id, identity=identity, subject=subject, narrative=narrative
+        )
 
-    def approve(self, case_id: str, *, identity: IdentityContext):
-        return self._deps.case_capability.approve(case_id, identity=identity)
+    def approve(
+        self, case_id: str, *, identity: IdentityContext,
+        subject: str | None = None, narrative: str | None = None,
+    ):
+        return self._deps.case_capability.approve(
+            case_id, identity=identity, subject=subject, narrative=narrative
+        )
 
     def open_artifact(self, artifact_id: str, *, case_id: str, identity: IdentityContext):
         repository = self._deps.artifact_repository or create_document_artifact_repository()
