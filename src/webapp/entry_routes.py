@@ -10,7 +10,7 @@ from collections.abc import Callable
 from typing import Any
 
 from fasthtml.common import (
-    A, Button, Div, Form, H1, H2, H3, Img, Input, Label, P, Script, Select, Textarea, Title,
+    A, Button, Div, Form, H1, H2, H3, Img, Input, Label, Option, P, Script, Select, Textarea, Title,
 )
 from starlette.requests import Request
 
@@ -75,7 +75,17 @@ def register_webapp_entry_routes(
                         "and clear local drafts when you no longer need them."
                     ),
                     Form(id="local-case-draft-form", action="/submit-issue", method="post")(
-                        Input(type="hidden", name="case_type", value="complaint"),
+                        Label("What are you preparing?"),
+                        Select(name="case_type", id="case-type")(
+                            Option("Complaint", value="complaint", selected=True),
+                            Option("Public-service grievance", value="grievance"),
+                            Option("RTI application", value="rti"),
+                            Option("Petition", value="petition"),
+                            Option("Representation", value="representation"),
+                            Option("Objection", value="objection"),
+                            Option("Non-consent notice", value="non_consent"),
+                            Option("Contract / other legal draft", value="other"),
+                        ),
                         Textarea(
                             name="citizen_input",
                             id="citizen-input",
