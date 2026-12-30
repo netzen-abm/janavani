@@ -1,8 +1,7 @@
-"""Server-side client for the canonical Janavani Platform API.
+"""Authenticated transport adapter for independent Janavani web surfaces.
 
-Independent web-facing surfaces use this transport adapter. It never supplies a
-principal/actor identifier as application data; authenticated identity is
-carried only as a verified Bearer assertion.
+The canonical API owns domain behavior. Identity is carried only as a verified,
+request-scoped bearer assertion; this adapter never accepts caller-supplied actors.
 """
 from __future__ import annotations
 
@@ -17,7 +16,6 @@ class JanavaniWebAPIClient:
 
     def __init__(self, *, base_url: str | None = None, identity_assertion: str | None = None) -> None:
         self.base_url = (base_url or os.getenv("JANAVANI_WEB_API_URL", "http://127.0.0.1:8000")).rstrip("/")
-        # Never fall back to a process-wide assertion: it would collapse every web citizen into one principal.
         self.identity_assertion = identity_assertion
 
     def _headers(self) -> dict[str, str]:
@@ -25,133 +23,108 @@ class JanavaniWebAPIClient:
             raise RuntimeError("Authenticated Web identity is not configured")
         return {"Authorization": f"Bearer {self.identity_assertion}"}
 
-    def get_local_vault_scope(self) -> dict[str, Any]:
-        """Fetch the authenticated pseudonymous namespace for browser-local drafts."""
-        response = httpx.get(
-            f"{self.base_url}/civic/cases/local-vault/scope",
-            headers=self._headers(),
-            timeout=20.0,
-        )
+    def _get_json(self, path: str, *, timeout: float = 20.0) -> dict[str, Any]:
+        response = httpx.get(self.base_url + path, headers=self._headers(), timeout=timeout)
         response.raise_for_status()
         return response.json()
 
-    def create_case_shell(
-        self, *, case_type: str, expected_vault_scope: str
-    ) -> dict[str, Any]:
-        """Create metadata only when the API confirms the initiating account scope."""
-        response = httpx.post(
-            f"{self.base_url}/civic/cases/shell",
-            json={
-                "case_type": case_type,
-                "expected_vault_scope": expected_vault_scope,
-            },
-            headers=self._headers(),
-            timeout=20.0,
-        )
-        response.raise_for_status()
-        return response.json()
-
-    def get_case(self, case_id: str) -> dict[str, Any]:
-        response = httpx.get(
-            f"{self.base_url}/civic/cases/{case_id}",
-            headers=self._headers(),
-            timeout=20.0,
-        )
-        response.raise_for_status()
-        return response.json()
-
-    def prepare_document_draft(self, case_id: str) -> dict[str, Any]:
-        response = httpx.get(
-            f"{self.base_url}/civic/cases/{case_id}/document/draft",
-            headers=self._headers(),
-            timeout=20.0,
-        )
-        response.raise_for_status()
-        return response.json()
-
-    def preview_civic_draft(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Request a transient civic draft; local preview needs no session assertion."""
-        headers = self._headers() if self.identity_assertion else {}
-        response = httpx.post(
-            f"{self.base_url}/civic/drafts/preview", json=payload,
-            headers=headers, timeout=45.0,
-        )
-        response.raise_for_status()
-        return response.json()
-
-    def start_review(
-        self, case_id: str, *, subject: str | None = None, narrative: str | None = None
+    def _post_json(
+        self, path: str, payload: dict[str, Any], *, timeout: float = 20.0,
+        authenticated: bool = True,
     ) -> dict[str, Any]:
         response = httpx.post(
-            f"{self.base_url}/civic/cases/{case_id}/review",
-            json={"subject": subject, "narrative": narrative},
-            headers=self._headers(),
-            timeout=20.0,
+            self.base_url + path, json=payload,
+            headers=self._headers() if authenticated else {}, timeout=timeout,
         )
         response.raise_for_status()
         return response.json()
 
-    def record_explicit_consent(
-        self, case_id: str, *, action_id: str, scope: str = "citizen_download_and_self_send"
-    ) -> dict[str, Any]:
+    def _download(self, path: str, payload: dict[str, Any], *, timeout: float = 30.0) -> bytes:
         response = httpx.post(
-            f"{self.base_url}/civic/cases/{case_id}/explicit-consent",
-            json={"scope": scope, "action_id": action_id, "explicit_confirmation": True},
-            headers=self._headers(),
-            timeout=20.0,
-        )
-        response.raise_for_status()
-        return response.json()
-
-    def add_consent(self, case_id: str, consent_id: str) -> dict[str, Any]:
-        response = httpx.post(
-            f"{self.base_url}/civic/cases/{case_id}/consent",
-            json={"consent_id": consent_id},
-            headers=self._headers(),
-            timeout=20.0,
-        )
-        response.raise_for_status()
-        return response.json()
-
-    def add_evidence(self, case_id: str, evidence_id: str, *, source_channel: str = "webapp") -> dict[str, Any]:
-        response = httpx.post(
-            f"{self.base_url}/civic/cases/{case_id}/evidence",
-            json={"evidence_id": evidence_id, "source_channel": source_channel},
-            headers=self._headers(), timeout=20.0,
-        )
-        response.raise_for_status()
-        return response.json()
-
-    def review_document(self, case_id: str, *, document_id: str, subject: str | None = None, body: str | None = None, reason: str | None = None) -> dict[str, Any]:
-        response = httpx.post(
-            f"{self.base_url}/civic/cases/{case_id}/document/review",
-            json={"document_id": document_id, "subject": subject, "body": body, "reason": reason},
-            headers=self._headers(), timeout=20.0,
-        )
-        response.raise_for_status()
-        return response.json()
-
-    def generate_artifact(self, case_id: str, *, document_id: str, document_format: str = "pdf") -> bytes:
-        """Generate and immediately download an ephemeral document artifact."""
-        response = httpx.post(
-            f"{self.base_url}/civic/cases/{case_id}/document/artifact",
-            json={"document_id": document_id, "document_format": document_format},
-            headers=self._headers(), timeout=30.0,
+            self.base_url + path, json=payload, headers=self._headers(), timeout=timeout
         )
         response.raise_for_status()
         return response.content
 
+    def get_local_vault_scope(self) -> dict[str, Any]:
+        """Fetch the authenticated pseudonymous namespace for browser-local drafts."""
+        return self._get_json("/civic/cases/local-vault/scope")
+
+    def create_case_shell(self, *, case_type: str, expected_vault_scope: str) -> dict[str, Any]:
+        """Create metadata only when the API confirms the initiating account scope."""
+        return self._post_json("/civic/cases/shell", {
+            "case_type": case_type, "expected_vault_scope": expected_vault_scope,
+        })
+
+    def get_case(self, case_id: str) -> dict[str, Any]:
+        return self._get_json(f"/civic/cases/{case_id}")
+
+    def prepare_document_draft(self, case_id: str) -> dict[str, Any]:
+        return self._get_json(f"/civic/cases/{case_id}/document/draft")
+
+    def prepare_structured_document_draft(
+        self, case_id: str, payload: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Use the one canonical LetterDrafting capability after Case-bound consent."""
+        return self._post_json(f"/civic/cases/{case_id}/document/draft", payload, timeout=30.0)
+
+    def preview_civic_draft(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Request a transient preview; identity is optional unless a private format is used."""
+        return self._post_json("/civic/drafts/preview", payload, timeout=45.0,
+                               authenticated=bool(self.identity_assertion))
+
+    def record_explicit_consent(
+        self, case_id: str, *, action_id: str,
+        scope: str = "citizen_download_and_self_send",
+    ) -> dict[str, Any]:
+        return self._post_json(f"/civic/cases/{case_id}/explicit-consent", {
+            "scope": scope, "action_id": action_id, "explicit_confirmation": True,
+        })
+
+    def start_review(
+        self, case_id: str, *, subject: str | None = None, narrative: str | None = None
+    ) -> dict[str, Any]:
+        return self._post_json(f"/civic/cases/{case_id}/review", {
+            "subject": subject, "narrative": narrative,
+        })
+
+    def review_document(
+        self, case_id: str, *, document_id: str, subject: str | None = None,
+        body: str | None = None, reason: str | None = None,
+    ) -> dict[str, Any]:
+        return self._post_json(f"/civic/cases/{case_id}/document/review", {
+            "document_id": document_id, "subject": subject, "body": body, "reason": reason,
+        })
+
     def mark_ready(
         self, case_id: str, *, subject: str | None = None, narrative: str | None = None
     ) -> dict[str, Any]:
-        response = httpx.post(
-            f"{self.base_url}/civic/cases/{case_id}/ready",
-            json={"subject": subject, "narrative": narrative},
-            headers=self._headers(),
-            timeout=20.0,
-        )
-        response.raise_for_status()
-        return response.json()
+        return self._post_json(f"/civic/cases/{case_id}/ready", {
+            "subject": subject, "narrative": narrative,
+        })
+
+    def generate_artifact(
+        self, case_id: str, *, document_id: str, document_format: str = "pdf"
+    ) -> bytes:
+        """Generate and immediately download an ephemeral citizen-owned artifact."""
+        return self._download(f"/civic/cases/{case_id}/document/artifact", {
+            "document_id": document_id, "document_format": document_format,
+        })
+
+    def add_consent(self, case_id: str, consent_id: str) -> dict[str, Any]:
+        return self._post_json(f"/civic/cases/{case_id}/consent", {"consent_id": consent_id})
+
+    def add_evidence(
+        self, case_id: str, evidence_id: str, *, source_channel: str = "webapp"
+    ) -> dict[str, Any]:
+        return self._post_json(f"/civic/cases/{case_id}/evidence", {
+            "evidence_id": evidence_id, "source_channel": source_channel,
+        })
+
+    def acknowledge_case(self, case_id: str, *, source_ref: str | None = None) -> dict[str, Any]:
+        return self._post_json(f"/civic/cases/{case_id}/acknowledge", {
+            "source_channel": "webapp", "source_ref": source_ref,
+        })
 
     def begin_submission(self, case_id: str) -> dict[str, Any]:
         raise RuntimeError("Janavani never submits documents. Download and send it yourself.")
@@ -159,21 +132,9 @@ class JanavaniWebAPIClient:
     def queue_submission(self, case_id: str) -> dict[str, Any]:
         raise RuntimeError("Janavani never queues document submission. Download and send it yourself.")
 
-    def acknowledge_case(self, case_id: str, *, source_ref: str | None = None) -> dict[str, Any]:
-        response = httpx.post(
-            f"{self.base_url}/civic/cases/{case_id}/acknowledge",
-            json={"source_channel": "webapp", "source_ref": source_ref},
-            headers=self._headers(), timeout=20.0,
-        )
-        response.raise_for_status()
-        return response.json()
 
 def client_for_request(request: object) -> JanavaniWebAPIClient:
-    """Build a citizen-scoped API client from a trusted gateway assertion cookie.
-
-    The API independently verifies the signature, issuer, audience and expiry.
-    This adapter never treats a cookie value as identity without that verification.
-    """
+    """Build a citizen-scoped API client from a trusted gateway assertion cookie."""
     cookies = getattr(request, "cookies", {})
     assertion = cookies.get("janavani_identity_assertion") if cookies else None
     return JanavaniWebAPIClient(identity_assertion=assertion)
