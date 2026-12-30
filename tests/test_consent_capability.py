@@ -446,12 +446,13 @@ def test_attaching_existing_consent_requires_case_consent_capability():
 
  
 
-def test_case_capability_does_not_expose_unverified_consent_id_mutation():
+def test_verified_consent_mutation_belongs_to_consent_capability_not_case_capability():
     cases = InMemoryCivicCaseRepository()
     case_capability = CivicCaseCapability(cases)
 
     assert not hasattr(case_capability, "add_consent")
-    assert hasattr(case_capability, "_apply_verified_consent")
+    assert not hasattr(case_capability, "_apply_verified_consent")
+    assert hasattr(ConsentCapability, "_apply_verified_consent")
 
 
 def test_expired_consent_can_be_replaced_by_a_new_version_without_overwriting_history():
