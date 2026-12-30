@@ -50,70 +50,71 @@ def test_webapp_case_creation_fails_closed_without_user_identity(monkeypatch):
     assert "Sign-in required" in response.text
 
 
-def test_case_workspace_routes_execute_review_consent_and_ephemeral_download(monkeypatch):
+def test_case_workspace_stops_before_document_processing_until_local_consent_handoff_is_ready(monkeypatch):
     import src.webapp.case_workspace as workspace
     from src.webapp.main import app
+
+    calls = []
 
     class Client:
         identity_assertion = "test-signed-assertion"
 
         def get_case(self, case_id):
+            calls.append(("get_case", case_id))
             return {"case_id": case_id, "status": "draft"}
 
         def prepare_document_draft(self, case_id):
-            return {
-                "case_id": case_id,
-                "document_id": "doc-test",
-                "subject": "Streetlight outage",
-                "body": "The streetlight has been out for three nights.",
-            }
+            calls.append(("prepare_document_draft", case_id))
+            raise AssertionError("Metadata-only Case shells cannot generate a document.")
 
         def review_document(self, case_id, **kwargs):
-            return {"document_id": kwargs["document_id"], "status": "reviewed"}
+            calls.append(("review_document", case_id))
+            raise AssertionError("Review must not run before a document draft exists.")
 
         def start_review(self, case_id, **kwargs):
-            return {"status": "review"}
+            calls.append(("start_review", case_id))
+            raise AssertionError("Lifecycle review must not run before the consented handoff.")
 
         def record_explicit_consent(self, case_id, *, action_id):
-            assert action_id == "webapp-consent-test-action"
-            return {"status": "ready"}
+            calls.append(("record_explicit_consent", case_id))
+            raise AssertionError("The placeholder must not claim a local draft was consented.")
 
         def generate_artifact(self, case_id, **kwargs):
-            assert kwargs["document_id"] == "doc-test"
-            assert kwargs["document_format"] == "pdf"
-            return b"%PDF-test-payload"
+            calls.append(("generate_artifact", case_id))
+            raise AssertionError("No artifact may be generated from a metadata-only Case.")
+
+        def mark_ready(self, case_id, **kwargs):
+            calls.append(("mark_ready", case_id))
+            raise AssertionError("A metadata-only Case cannot be marked ready.")
 
     monkeypatch.setattr(workspace, "client_for_request", lambda request: Client())
     client = TestClient(app)
 
     prepared = client.get("/cases/case-test/prepare")
     assert prepared.status_code == 200
-    assert "Streetlight outage" in prepared.text
+    assert "Document preparation is not ready" in prepared.text
+    assert "local browser draft is not yet connected" in prepared.text
+    assert "Return to local draft workspace" in prepared.text
 
     reviewed = client.post(
         "/cases/case-test/review",
-        data={
-            "subject": "Streetlight outage",
-            "body": "The streetlight has been out for three nights.",
-            "reason": "Citizen correction",
-        },
+        data={"subject": "Streetlight outage", "body": "The streetlight has been out."},
     )
-    assert reviewed.status_code == 200
-    assert "Draft saved for review" in reviewed.text
-
     consented = client.post(
         "/cases/case-test/consent",
         data={"explicit_confirmation": "yes", "action_id": "webapp-consent-test-action"},
     )
-    assert consented.status_code == 200
-    assert "Explicit consent recorded" in consented.text
+    artifact = client.post("/cases/case-test/artifact", data={"document_format": "pdf"})
+    ready = client.post("/cases/case-test/ready")
 
-    artifact = client.post(
-        "/cases/case-test/artifact", data={"document_format": "pdf"}
-    )
-    assert artifact.status_code == 200
-    assert artifact.content == b"%PDF-test-payload"
-    assert artifact.headers["cache-control"] == "no-store, private"
+    for response in (reviewed, consented, artifact, ready):
+        assert response.status_code == 200
+        assert "Document preparation is not ready" in response.text
+
+    # Only the metadata record is read. No narrative, draft, review, consent,
+    # readiness or artifact operation is attempted by this interim workspace.
+    assert calls == [("get_case", "case-test")]
+
 
 def test_case_workspace_requires_request_identity_before_protected_calls():
     from src.webapp.main import app
