@@ -9,7 +9,7 @@ from dataclasses import dataclass, field, replace
 
 from src.capabilities.civic_action_capability import CivicActionCapability
 from src.capabilities.document_review import DocumentReviewCapability
-from src.documents.document_contract import DocumentDraft
+from src.documents.document_contract import DocumentDraft, DocumentParty
 from src.identity.context import IdentityContext
 from src.capabilities.letter_body import compose_letter_body, compose_template_body
 from src.documents.template_catalogue import CivicDocumentTemplate, get_template
@@ -39,6 +39,9 @@ class LetterDraftRequest:
     )
     template_id: str | None = None
     template_version: int | None = None
+    recipient_name: str = ""
+    recipient_address: str = ""
+    recipient_email: str | None = None
 
 
 @dataclass(frozen=True)
@@ -100,12 +103,11 @@ class LetterDraftingCapability:
             ]
             if missing:
                 raise ValueError("Template requires: " + ", ".join(missing))
-        if request.legal_framework and not (request.jurisdiction or "").strip():
-            raise ValueError("Jurisdiction is required when legal framework is supplied")
-        if request.response_period is not None and not request.response_period.strip():
-            raise ValueError("Response period cannot be blank")
-        if request.deadline_date is not None and not request.deadline_date.strip():
-            raise ValueError("Deadline date cannot be blank")
+        if bool(request.recipient_name.strip()) != bool(request.recipient_address.strip()):
+            raise ValueError("Recipient name and postal address must both be supplied")
+        if request.legal_framework and not (request.jurisdiction or "").strip(): raise ValueError("Jurisdiction is required when legal framework is supplied")
+        if request.response_period is not None and not request.response_period.strip(): raise ValueError("Response period cannot be blank")
+        if request.deadline_date is not None and not request.deadline_date.strip(): raise ValueError("Deadline date cannot be blank")
         for name in ("evidence_refs", "provenance_refs"):
             if any(not value.strip() for value in getattr(request, name)):
                 raise ValueError(f"{name} cannot contain blank references")
@@ -125,11 +127,13 @@ class LetterDraftingCapability:
         date: str | None = None,
     ) -> LetterDraftResult:
         template, body = self.compose(request)
+        recipient = DocumentParty(
+            request.recipient_name.strip(), request.recipient_address.strip(),
+            request.recipient_email, "Entered by citizen; verify before sending",
+        ) if request.recipient_name.strip() else None
         built = self._civic_action.build_document(
-            case_id,
-            identity=identity,
-            document_id=document_id,
-            date=date,
+            case_id, identity=identity, document_id=document_id, date=date,
+            recipient=recipient,
         )
         self._validate_request(request, built.case, template=template)
         document = replace(
