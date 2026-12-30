@@ -61,6 +61,14 @@ def serve_local_vault_adapter():
     )
 
 
+@rt("/assets/janavani-case-preparation")
+def serve_case_preparation_controller():
+    """Serve the local-vault to Case document-preparation handoff."""
+    asset = Path(__file__).parent / "assets" / "janavani-case-preparation.js"
+    return FileResponse(asset, media_type="application/javascript",
+                        headers={"Cache-Control": "no-cache"})
+
+
 register_webapp_entry_routes(
     rt, client_factory=lambda request: client_for_request(request)
 )
