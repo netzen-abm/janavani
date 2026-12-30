@@ -172,7 +172,7 @@ def test_case_workspace_requires_request_identity_before_protected_calls():
     response = TestClient(app).get("/cases/case-private/prepare")
     assert response.status_code == 200
     assert "Sign-in required" in response.text
-    assert "secure Janavani session" in response.text
+    assert "Sign in again before preparing a document" in response.text
 
 def test_webapp_owns_the_canonical_drafting_and_saved_format_ui():
     from src.webapp.main import app
