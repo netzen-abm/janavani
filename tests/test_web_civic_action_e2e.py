@@ -47,14 +47,15 @@ def _auth_header(principal_id: str = "principal-1") -> dict[str, str]:
 
 
 def _grant_preparation_consent(
-    case_id: str, *, principal_id: str = "principal-1", action_id: str | None = None
+    case_id: str, *, principal_id: str = "principal-1",
+    action_id: str | None = None, scope: str = "server_processing_for_document_preparation"
 ):
     response = client.post(
         f"/civic/cases/{case_id}/explicit-consent",
         headers=_auth_header(principal_id),
         json={
             "action_id": action_id or f"prepare-{case_id}",
-            "scope": "server_processing_for_document_preparation",
+            "scope": scope,
             "explicit_confirmation": True,
         },
     )
@@ -137,10 +138,12 @@ def test_web_completes_case_evidence_consent_document_review_and_artifact(web_st
     assert attached.json()["event"] == "evidence_added"
 
     consent = _grant_preparation_consent(
-        case_id, action_id="web-e2e-preparation-consent-1"
+        case_id,
+        action_id="web-e2e-preparation-consent-1",
+        scope="office:office-e2e",
     )
     assert consent.json()["consent_recorded"] is True
-    assert consent.json()["scope"] == "server_processing_for_document_preparation"
+    assert consent.json()["scope"] == "office:office-e2e"
     grants = consents.list_for_subject("principal-1")
     assert len(grants) == 1
     assert grants[0].purpose == "document_preparation"
