@@ -11,11 +11,51 @@ from src.capabilities.consent_contract import (
     ConsentResult,
 )
 from src.core.consent import Consent, ConsentGrantType
+from src.core.civic_case import CaseEvent, CaseEventType, CivicCase
 from src.identity.context import IdentityContext
 
 
 class ConsentAccessMixin:
     """Validate, attach and require existing grants without creating new grants."""
+
+    @staticmethod
+    def _apply_verified_consent(
+        case: CivicCase, consent: Consent, *, identity: IdentityContext
+    ) -> CivicCase:
+        """Apply one validated, principal-bound consent grant to its Case audit trail."""
+        principal_id = identity.principal.principal_id
+        if (
+            consent.subject_id != principal_id
+            or case.created_by != principal_id
+            or consent.grant_type is not ConsentGrantType.EXPLICIT
+            or not consent.is_authorized
+        ):
+            raise PermissionError("Only an active, principal-owned explicit grant can be recorded")
+        event_id = f"consent-{consent.consent_id}"
+        existing = next((event for event in case.events if event.event_id == event_id), None)
+        if existing is not None:
+            if (
+                existing.event_type is not CaseEventType.CONSENT_RECORDED
+                or existing.actor_id != principal_id
+                or existing.notes != consent.purpose
+                or existing.source_ref != consent.proof_ref
+                or consent.consent_id not in case.consent_refs
+            ):
+                raise RuntimeError("Existing consent event does not match its consent reference")
+            return case
+        if consent.consent_id not in case.consent_refs:
+            case.consent_refs.append(consent.consent_id)
+        case.updated_at = consent.created_at
+        case.events.append(CaseEvent(
+            event_id=event_id,
+            case_id=case.case_id,
+            event_type=CaseEventType.CONSENT_RECORDED,
+            occurred_at=consent.created_at,
+            actor_id=principal_id,
+            source_ref=consent.proof_ref,
+            notes=consent.purpose,
+        ))
+        return case
 
     @staticmethod
     def _authorize_case_consent(identity: IdentityContext, case_id: str, operation: str) -> None:
@@ -52,7 +92,7 @@ class ConsentAccessMixin:
 
         if self._atomic_repository is None:
             raise RuntimeError("Atomic consent persistence is required; no Case mutation was attempted")
-        case_for_write = self._cases._apply_verified_consent(
+        case_for_write = self._apply_verified_consent(
             deepcopy(case), consent, identity=identity
         )
         persisted = self._atomic_repository.save_consent_and_case(
