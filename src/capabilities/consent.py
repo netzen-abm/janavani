@@ -115,7 +115,7 @@ class ConsentCapability(ConsentAccessMixin):
             created_at=datetime.now(UTC).isoformat(),
             proof_ref=proof_ref,
         )
-        case_for_write = self._cases._apply_verified_consent(
+        case_for_write = self._apply_verified_consent(
             deepcopy(case), consent, identity=identity
         )
         persisted = self._atomic_repository.save_consent_and_case(
