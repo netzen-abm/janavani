@@ -101,6 +101,7 @@ def web_state(monkeypatch):
     monkeypatch.setattr(civic_case_dependencies, "CIVIC_ACTION", composition.civic_action)
     monkeypatch.setattr(civic_case_lifecycle_router, "CAPABILITY", composition.case_capability)
     monkeypatch.setattr(civic_case_lifecycle_router, "CIVIC_ACTION", composition.civic_action)
+    monkeypatch.setattr(civic_case_lifecycle_router, "CONSENT", composition.consent_capability)
     monkeypatch.setattr(civic_case_document_router, "CIVIC_ACTION", composition.civic_action)
     monkeypatch.setattr(civic_case_document_router, "CONSENT", composition.consent_capability)
     monkeypatch.setattr(civic_case_document_router, "DOCUMENT_REVIEW", composition.document_review_capability)
@@ -395,23 +396,37 @@ def test_retired_document_package_endpoint_returns_410_without_body():
     assert "retired" in response.json()["detail"].lower()
 
 
-def test_web_ready_fails_closed_without_submission_consent(web_state):
+def test_case_review_and_readiness_fail_closed_without_document_preparation_consent(web_state):
     cases, _, _, _, _ = web_state
     created = client.post(
         "/civic/cases", headers=_auth_header(),
         json={
             "case_type": "complaint",
             "subject": "Consent boundary",
-            "narrative": "The case must not become ready without consent.",
+            "narrative": "The case must not be processed before preparation consent.",
             "related_office_id": "office-e2e",
         },
     )
     assert created.status_code == 200
     case_id = created.json()["case_id"]
 
-    started = client.post(f"/civic/cases/{case_id}/review", headers=_auth_header(), json={"subject": "Unsafe road condition", "narrative": "The road requires urgent repair."})
-    assert started.status_code == 200
-    ready = client.post(f"/civic/cases/{case_id}/ready", headers=_auth_header(), json={})
+    request_content = {
+        "subject": "Unsafe road condition",
+        "narrative": "The road requires urgent repair.",
+    }
+    started = client.post(
+        f"/civic/cases/{case_id}/review",
+        headers=_auth_header(),
+        json=request_content,
+    )
+    assert started.status_code == 403
+    assert "consent" in started.json()["detail"].lower()
+
+    ready = client.post(
+        f"/civic/cases/{case_id}/ready",
+        headers=_auth_header(),
+        json=request_content,
+    )
     assert ready.status_code == 409
-    assert "approval" in ready.json()["detail"].lower() or "consent" in ready.json()["detail"].lower()
-    assert cases.get(case_id).status.value == "review"
+    assert "consent" in ready.json()["detail"].lower()
+    assert cases.get(case_id).status.value == "draft"
