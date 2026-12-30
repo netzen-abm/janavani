@@ -322,6 +322,24 @@ def test_document_draft_endpoints_fail_closed_without_case_bound_preparation_con
         },
     )
     assert create_draft.status_code == 403
+
+    review_without_consent = client.post(
+        f"/civic/cases/{case_id}/document/review",
+        headers=_auth_header(),
+        json={
+            "document_id": "doc-not-created",
+            "body": "This edit must not run before consent.",
+        },
+    )
+    assert review_without_consent.status_code == 403
+
+    artifact_without_consent = client.post(
+        f"/civic/cases/{case_id}/document/artifact",
+        headers=_auth_header(),
+        json={"document_id": "doc-not-created", "document_format": "pdf"},
+    )
+    assert artifact_without_consent.status_code == 403
+
     assert reviews.get("doc-not-created") is None
     assert cases.get(case_id).document_refs == []
 
