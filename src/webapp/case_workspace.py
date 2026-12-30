@@ -68,8 +68,27 @@ def register_case_workspace_routes(rt) -> None:
             expected = _TEMPLATES.get(case.get("case_type", ""))
             if not expected or template_id != expected:
                 raise ValueError("The selected template does not match this Case type.")
+            if not action_id.strip() or len(action_id) > 200:
+                raise ValueError("A valid preparation confirmation is required.")
             if not all(value.strip() for value in (subject, issue, recipient_name, recipient_address)):
                 raise ValueError("Subject, matter, recipient name and postal address are required.")
+            case_type = case.get("case_type", "")
+            if case_type == "rti" and (
+                not _lines(requested_documents) or not jurisdiction.strip()
+            ):
+                return notice(
+                    "RTI details required",
+                    "Add the public authority's jurisdiction and list the records you are requesting before continuing.",
+                    case_id=case_id,
+                )
+            if case_type == "other" and (
+                not _lines(requested_conditions) or not jurisdiction.strip()
+            ):
+                return notice(
+                    "Contract details required",
+                    "Add the relevant jurisdiction and the contract terms or conditions you want drafted before continuing.",
+                    case_id=case_id,
+                )
             client.record_explicit_consent(case_id, action_id=action_id, scope=_PREPARATION_SCOPE)
             payload = {
                 "template_id": expected, "subject": subject, "issue": issue,
@@ -84,7 +103,12 @@ def register_case_workspace_routes(rt) -> None:
             draft = client.prepare_structured_document_draft(case_id, payload)
             return review(case_id, draft)
         except Exception:
-            return notice("Document preparation failed", "No document was prepared. Your original remains in this browser. Check the recipient, jurisdiction and request fields, then try again.", case_id=case_id)
+            return notice(
+                "Document preparation failed",
+                "No document was prepared. Your original remains in this browser. "
+                "Check the recipient, jurisdiction and request fields, then try again.",
+                case_id=case_id,
+            )
 
     @rt("/cases/{case_id}/review")
     def post_case_review(
