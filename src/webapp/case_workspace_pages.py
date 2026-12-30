@@ -23,7 +23,12 @@ def preparation(case_id: str, draft_id: str, case_type: str, template_id: str):
         Div(H1("Step 1 — Prepare a document"),
             P("Your saved draft is loaded from this browser. Review it and add the recipient details."),
             P("Nothing is sent for drafting until you confirm temporary server processing."),
-            P("After consent, the subject and matter are processed temporarily by JanaVani. A short-lived review copy is held in service memory and may be lost on expiry or restart. Your original draft remains in this browser. IndexedDB is not encrypted by JanaVani."),
+            P(
+                "After consent, the subject and matter are processed temporarily by JanaVani. "
+                "A short-lived review copy is held in service memory and may be lost on expiry "
+                "or restart. Your original draft remains in this browser. "
+                "IndexedDB is not encrypted by JanaVani."
+            ),
             cls="card"),
         Form(id="case-preparation-form", action=f"/cases/{case_id}/consent", method="post",
              cls="card", data_case_id=case_id, data_case_type=case_type)(
