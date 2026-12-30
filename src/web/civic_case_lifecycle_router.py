@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from src.identity.context import IdentityContext
 from src.identity.http_assertion import require_authenticated_identity
-from src.web.civic_case_dependencies import CAPABILITY, CIVIC_ACTION, CONSENT
+from src.web.civic_case_dependencies import CAPABILITY, CIVIC_ACTION as _CIVIC_ACTION, CONSENT
 from src.web.civic_case_models import EventRequest, event_result
 
 router = APIRouter(tags=["Civic Cases"])
@@ -14,7 +14,7 @@ async def start_review(case_id: str, request: EventRequest, context: IdentityCon
         CONSENT.require_active_document_preparation_consent(
             case_id, identity=context
         )
-        result = CIVIC_ACTION.start_review(
+        result = _CIVIC_ACTION.start_review(
             case_id, identity=context,
             subject=request.subject, narrative=request.narrative,
         )
@@ -32,7 +32,7 @@ async def mark_ready(case_id: str, request: EventRequest, context: IdentityConte
         CONSENT.require_active_document_preparation_consent(
             case_id, identity=context
         )
-        result = CIVIC_ACTION.approve(
+        result = _CIVIC_ACTION.approve(
             case_id, identity=context,
             subject=request.subject, narrative=request.narrative,
         )
