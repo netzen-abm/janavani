@@ -3,7 +3,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException
 from src.identity.context import IdentityContext
 from src.identity.http_assertion import require_authenticated_identity
-from src.web.civic_case_dependencies import CAPABILITY, CIVIC_ACTION
+from src.web.civic_case_dependencies import CAPABILITY, CIVIC_ACTION, CONSENT
 from src.web.civic_case_models import EventRequest, event_result
 
 router = APIRouter(tags=["Civic Cases"])
@@ -11,8 +11,13 @@ router = APIRouter(tags=["Civic Cases"])
 @router.post("/{case_id}/review")
 async def start_review(case_id: str, request: EventRequest, context: IdentityContext = Depends(require_authenticated_identity)) -> dict[str, object]:
     try:
-        CAPABILITY.hydrate_transient_content(case_id, identity=context, subject=request.subject, narrative=request.narrative)
-        result = CIVIC_ACTION.start_review(case_id, identity=context)
+        CONSENT.require_active_document_preparation_consent(
+            case_id, identity=context
+        )
+        result = CIVIC_ACTION.start_review(
+            case_id, identity=context,
+            subject=request.subject, narrative=request.narrative,
+        )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Case not found") from exc
     except PermissionError as exc:
@@ -24,8 +29,13 @@ async def start_review(case_id: str, request: EventRequest, context: IdentityCon
 @router.post("/{case_id}/ready")
 async def mark_ready(case_id: str, request: EventRequest, context: IdentityContext = Depends(require_authenticated_identity)) -> dict[str, object]:
     try:
-        CAPABILITY.hydrate_transient_content(case_id, identity=context, subject=request.subject, narrative=request.narrative)
-        result = CIVIC_ACTION.approve(case_id, identity=context)
+        CONSENT.require_active_document_preparation_consent(
+            case_id, identity=context
+        )
+        result = CIVIC_ACTION.approve(
+            case_id, identity=context,
+            subject=request.subject, narrative=request.narrative,
+        )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except PermissionError as exc:
