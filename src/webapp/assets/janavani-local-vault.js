@@ -102,6 +102,7 @@
       scope,
       case_id: caseId,
       server_case_id: String(draft.server_case_id || ""),
+      case_type: String(draft.case_type || "complaint"),
       subject,
       narrative,
       updated_at: new Date().toISOString(),
