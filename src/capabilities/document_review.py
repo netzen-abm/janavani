@@ -74,6 +74,16 @@ class DocumentReviewCapability:
         self._repository.save(draft)
         return draft
 
+    def discard_owned(
+        self, document_id: str, *, identity: IdentityContext
+    ) -> bool:
+        """Delete the authenticated owner's temporary server-side review copy."""
+        draft = self.get_owned(document_id, identity=identity)
+        if draft is None:
+            return False
+        self._repository.delete(document_id)
+        return True
+
     def edit(
         self,
         request: DocumentReviewRequest,
