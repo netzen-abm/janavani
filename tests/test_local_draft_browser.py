@@ -139,6 +139,7 @@ def test_browser_import_export_and_metadata_only_case_shell():
     with browser_workspace() as (page, state, _errors):
         field, status = page.locator("#citizen-input"), page.locator("#local-vault-status")
         narrative = "This private citizen narrative remains in browser storage."
+        page.locator("#case-type").select_option("rti")
         field.fill(narrative)
         expect(status).to_contain_text("Draft saved", timeout=10000)
         with page.expect_download() as event:
@@ -149,7 +150,8 @@ def test_browser_import_export_and_metadata_only_case_shell():
             exported = json.load(handle)
         assert exported["schema"] == "janavani.local-draft.v1"
         assert exported["draft"]["narrative"] == narrative
-        assert set(exported["draft"]) == {"case_id", "subject", "narrative"}
+        assert set(exported["draft"]) == {"case_id", "case_type", "subject", "narrative"}
+        assert exported["draft"]["case_type"] == "rti"
         page.locator("#import-local-draft").set_input_files({
             "name": "janavani-draft.json", "mimeType": "application/json",
             "buffer": json.dumps(exported).encode("utf-8"),
@@ -159,11 +161,16 @@ def test_browser_import_export_and_metadata_only_case_shell():
         expect(status).to_contain_text("Case case-browser-accepted created", timeout=10000)
         submitted = state["submissions"][0]
         assert set(submitted) == {"case_type", "local_draft_id", "local_vault_scope"}
-        assert submitted["case_type"] == ["complaint"]
+        assert submitted["case_type"] == ["rti"]
         assert submitted["local_vault_scope"] == [SCOPE_A]
         assert narrative not in state["bodies"][0]
         linked = next(item for item in drafts(page) if item["server_case_id"] == "case-browser-accepted")
         assert linked["narrative"] == narrative
+        assert linked["case_type"] == "rti"
+        next_link = page.get_by_role("link", name="Continue to prepare your document")
+        assert next_link.get_attribute("href") == (
+            "/cases/case-browser-accepted/prepare?draft_id=" + linked["case_id"]
+        )
         page.locator("#clear-local-drafts").click()
         expect(status).to_contain_text("Local drafts for this account were cleared")
         assert drafts(page) == []
