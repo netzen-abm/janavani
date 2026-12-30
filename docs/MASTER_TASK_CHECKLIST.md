@@ -11,6 +11,41 @@
 
 > **Completion rule:** A task is not COMPLETE merely because code or documentation exists. Engineering completion requires implementation, tests, repository verification, security/privacy review where applicable, functional verification, and evidence. Design completion is explicitly labelled DESIGN COMPLETE and must not be confused with implementation completion.
 
+## 0D. CURRENT EXECUTION UPDATE — 30 DECEMBER 2026
+
+**Scope:** Exact-head verification and bounded implementation of canonical Accountability Feedback persistence. This checkpoint records candidate evidence only; it does not authorise production activation.
+
+### Verified repository, branch and candidate state
+- Physical branch inventory: exactly eight approved refs. No branch was created, merged, archived or deleted in this cycle.
+- PR [#226](https://github.com/netzen-abm/janavani/pull/226) remains OPEN / DRAFT, based on `main`. Candidate head: `6763f00c0b1995a91dbacb744c5e7f31cca094d9`.
+- Exact-head CI run [#5331](https://github.com/netzen-abm/janavani/actions/runs/52700587283) passed: Python lint/test job (including canonical tests, live PostgreSQL RLS isolation, backup/restore and restart durability), Rust Compilation & Clippy, and branch-budget check.
+- Exact-head preview acceptance run [#306](https://github.com/netzen-abm/janavani/actions/runs/52700587406) passed both the deployed WebApp/Dynamic Web/API journey and Telegram webhook, encrypted inbox and replay acceptance.
+- Four of five existing PR review threads are resolved. The remaining thread is the production durable Case-storage gate. Recorded PR reviews are COMMENTED; independent maintainer approval is not yet present.
+
+### Accountability Feedback implementation
+- The existing canonical `AccountabilityFeedbackCapability` and provider boundary are retained; no parallel feedback engine was created.
+- Candidate adds `PostgresAccountabilityFeedbackRepository` and migration `db/migrations/20261230120000_accountability_feedback.sql`.
+- PostgreSQL requires the separately provisioned `janavani_feedback_service` LOGIN role with NOSUPERUSER and NOBYPASSRLS. Migration enables and forces RLS; the provider validates the role, RLS state and SELECT/INSERT-only privileges. The provider does not create roles or schema automatically.
+- Production runtime requires `JANAVANI_ACCOUNTABILITY_FEEDBACK_REPOSITORY_PROVIDER=postgres` and the separate `JANAVANI_ACCOUNTABILITY_FEEDBACK_DSN`; candidate Render declarations exist for canonical API and Telegram webhook.
+- Web API now reuses one feedback capability/repository per FastAPI process rather than constructing a new in-memory repository on every request. POST→GET aggregate behavior has regression coverage.
+- The new PostgreSQL record omits `actor_ref`; free-text commentary can still contain identifying or sensitive information. Do not describe feedback as anonymous solely because actor references are not stored. PII minimisation, retention, deletion/export and audit lifecycle remain incomplete.
+
+### Runtime and production distinction
+- Render account inspection found no managed PostgreSQL or Key Value instances. The live `JanaVani` service still tracks `main`; its visible environment key list contains only `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
+- Candidate Render manifest has not been synced to the live service. No production role, DSN, migration, environment variable, deployment or customer data was changed.
+- Exact-head preview acceptance is candidate evidence, not proof that the live production service is running this candidate.
+
+### Duplication and scope audit
+- Static tree scan covered 318 active Python/Rust source files. One repeated-content group consists of package `__init__` files and newline-only legacy storage placeholders; no duplicated non-empty active implementation body was identified. These placeholders were not deleted without dependency evidence.
+- Existing WordPress navigation was not changed. WordPress remains the explanatory/handoff surface; WebApp owns interactive case and draft workflows.
+- Multilingual/accessibility work remains NOT STARTED. Do not claim the 22-language rollout is implemented.
+
+### Next proof gates
+1. Provision the approved staging persistence dependencies and restricted database roles; rehearse backup/restore, apply the feedback migration in staging, and verify role, RLS, restart and recovery before any production proposal.
+2. Complete public submission authentication, rate limiting/idempotency and abuse controls, free-text privacy/retention/deletion policy, and an independent review. Keep public rankings and composite scores disabled until measurement methodology and disclosure safeguards are validated.
+
+**Release decision:** PR #226 remains Draft and unmerged. The eight-branch invariant is satisfied. Production activation is blocked by missing runtime resources/configuration, privacy/retention controls, and independent review.
+
 ## 0C. CURRENT EXECUTION UPDATE — 01 NOVEMBER 2026
 
 **Purpose:** Record the latest repository, CI, and runtime evidence without replacing historical checkpoints. This is a source/runtime checkpoint, not a production-readiness declaration.
