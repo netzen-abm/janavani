@@ -7,7 +7,7 @@ from src.capabilities.letter_drafting import LetterDraftRequest
 from src.documents.artifact_service import render_artifact_payload
 from src.identity.context import IdentityContext
 from src.identity.http_assertion import require_authenticated_identity
-from src.web.civic_case_dependencies import CAPABILITY, CIVIC_ACTION, DOCUMENT_REVIEW
+from src.web.civic_case_dependencies import CAPABILITY, CIVIC_ACTION, CONSENT, DOCUMENT_REVIEW
 from src.web.civic_case_models import (
     ArtifactRequest,
     DocumentReviewRequestModel,
@@ -20,9 +20,14 @@ router = APIRouter(tags=["Civic Cases"])
 @router.get("/{case_id}/document/draft")
 async def build_document_draft(case_id: str, context: IdentityContext = Depends(require_authenticated_identity)) -> dict[str, object]:
     try:
+        CONSENT.require_active_document_preparation_consent(
+            case_id, identity=context
+        )
         prepared = CIVIC_ACTION.prepare_document(case_id, identity=context)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Case not found") from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
     return serialize_draft(prepared.draft, case_id=prepared.case_id, submission="not_submitted")
@@ -35,6 +40,9 @@ async def prepare_structured_document_draft(
 ) -> dict[str, object]:
     """Compose one template-backed draft and persist it for citizen review."""
     try:
+        CONSENT.require_active_document_preparation_consent(
+            case_id, identity=context
+        )
         draft_request = LetterDraftRequest(**request.model_dump())
         prepared = CIVIC_ACTION.prepare_document(
             case_id,
@@ -55,8 +63,16 @@ async def prepare_structured_document_draft(
 
 
 @router.post("/{case_id}/document/review")
-async def review_document(request: DocumentReviewRequestModel, context: IdentityContext = Depends(require_authenticated_identity)) -> dict[str, object]:
+async def review_document(case_id: str, request: DocumentReviewRequestModel, context: IdentityContext = Depends(require_authenticated_identity)) -> dict[str, object]:
     try:
+        CONSENT.require_active_document_preparation_consent(
+            case_id, identity=context
+        )
+        owned_draft = DOCUMENT_REVIEW.get_owned(
+            request.document_id, identity=context
+        )
+        if owned_draft is None or owned_draft.case_id != case_id:
+            raise LookupError("Document draft not found")
         draft = DOCUMENT_REVIEW.edit(
             DocumentReviewRequest(document_id=request.document_id, subject=request.subject, body=request.body, reason=request.reason),
             identity=context,
@@ -73,6 +89,9 @@ async def review_document(request: DocumentReviewRequestModel, context: Identity
 async def generate_document_artifact(case_id: str, request: ArtifactRequest, context: IdentityContext = Depends(require_authenticated_identity)):
     """Render the finished document ephemerally for immediate citizen download."""
     try:
+        CONSENT.require_active_document_preparation_consent(
+            case_id, identity=context
+        )
         draft = DOCUMENT_REVIEW.get_owned(request.document_id, identity=context)
         if draft is None or draft.case_id != case_id:
             raise LookupError("Document draft not found")
