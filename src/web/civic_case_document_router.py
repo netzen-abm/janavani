@@ -7,7 +7,7 @@ from src.capabilities.letter_drafting import LetterDraftRequest
 from src.documents.artifact_service import render_artifact_payload
 from src.identity.context import IdentityContext
 from src.identity.http_assertion import require_authenticated_identity
-from src.web.civic_case_dependencies import CIVIC_ACTION, CONSENT, DOCUMENT_REVIEW
+from src.web.civic_case_dependencies import CAPABILITY, CIVIC_ACTION, CONSENT, DOCUMENT_REVIEW
 from src.web.civic_case_models import (
     ArtifactRequest,
     DocumentReviewRequestModel,
@@ -92,6 +92,11 @@ async def generate_document_artifact(case_id: str, request: ArtifactRequest, con
         CONSENT.require_active_document_preparation_consent(
             case_id, identity=context
         )
+        case = CAPABILITY.get_owned(case_id, identity=context)
+        if case is None:
+            raise LookupError("Case not found")
+        if case.status.value != "ready":
+            raise ValueError("The citizen must approve the reviewed Case before downloading")
         draft = DOCUMENT_REVIEW.get_owned(request.document_id, identity=context)
         if draft is None or draft.case_id != case_id:
             raise LookupError("Document draft not found")
@@ -100,6 +105,8 @@ async def generate_document_artifact(case_id: str, request: ArtifactRequest, con
         raise HTTPException(status_code=404, detail="Document draft not found") from exc
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     return Response(
         content=payload.content,
         media_type=payload.media_type,
@@ -110,6 +117,25 @@ async def generate_document_artifact(case_id: str, request: ArtifactRequest, con
             "Cache-Control": "no-store, private",
         },
     )
+
+
+@router.delete("/{case_id}/document/draft/{document_id}")
+async def discard_document_draft(
+    case_id: str,
+    document_id: str,
+    context: IdentityContext = Depends(require_authenticated_identity),
+) -> dict[str, object]:
+    """Delete the owner's temporary review copy after download or cancellation."""
+    try:
+        CONSENT.require_active_document_preparation_consent(case_id, identity=context)
+        discarded = DOCUMENT_REVIEW.discard_owned(document_id, identity=context)
+        if not discarded:
+            raise LookupError("Document draft not found")
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Document draft not found") from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    return {"case_id": case_id, "document_id": document_id, "discarded": True}
 
 
 @router.post("/{case_id}/document/package")
