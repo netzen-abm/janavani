@@ -6,7 +6,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 import httpx
-from fasthtml.common import A, Div, H2, P, Textarea, Button, Label, Titled
+from fasthtml.common import A, Button, Div, H2, Label, P, Script, Style, Textarea, Titled
 from starlette.requests import Request
 
 from src.adapters.janavani_document_format_client import JanavaniDocumentFormatClient
@@ -117,9 +117,61 @@ def register_civic_drafting_routes(rt, *, client_factory: Callable[[Request], An
                 P(f"Template: {labels.get(result['template_id'], result['template_id'])} · version {result['template_version']}"),
                 P(f"AI used: {'Yes' if result['ai_used'] else 'No'} · AI status: {result['ai_status']}"),
                 P(result["message"]),
+                P(
+                    "This is a temporary preview. It is not saved to a Case or sent to an authority. "
+                    "Download a text copy or print it to PDF before leaving this page."
+                ),
                 Label("Edit and review your draft (this preview is not saved)"),
                 Textarea(result["draft_body"], name="draft_body", id="draft-preview", rows=20, style="width: 100%;"),
+                Div(id="janavani-print-copy"),
                 Button("Copy draft", onclick="navigator.clipboard.writeText(document.getElementById('draft-preview').value)"),
+                Button("Download text file", onclick="downloadJanavaniDraft()"),
+                Button("Print / Save as PDF", onclick="printJanavaniDraft()"),
+                Style("""
+                    #janavani-print-copy { display: none; }
+                    @media print {
+                        body.janavani-printing * { visibility: hidden !important; }
+                        body.janavani-printing #janavani-print-copy,
+                        body.janavani-printing #janavani-print-copy * {
+                            visibility: visible !important;
+                        }
+                        body.janavani-printing #janavani-print-copy {
+                            display: block !important;
+                            position: absolute;
+                            inset: 0;
+                            white-space: pre-wrap;
+                            overflow-wrap: anywhere;
+                            color: #172b3a;
+                            background: white;
+                            padding: 18mm;
+                            font: 11pt/1.55 Georgia, serif;
+                        }
+                    }
+                """),
+                Script("""
+                    function downloadJanavaniDraft() {
+                        const value = document.getElementById("draft-preview")?.value || "";
+                        const blob = new Blob([value], {type: "text/plain;charset=utf-8"});
+                        const url = URL.createObjectURL(blob);
+                        const link = document.createElement("a");
+                        link.href = url;
+                        link.download = "janavani-civic-draft.txt";
+                        document.body.appendChild(link);
+                        link.click();
+                        link.remove();
+                        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                    }
+                    function printJanavaniDraft() {
+                        const value = document.getElementById("draft-preview")?.value || "";
+                        const page = document.getElementById("janavani-print-copy");
+                        page.textContent = value;
+                        document.body.classList.add("janavani-printing");
+                        const restore = () => document.body.classList.remove("janavani-printing");
+                        window.addEventListener("afterprint", restore, {once: true});
+                        window.print();
+                        window.setTimeout(restore, 30000);
+                    }
+                """),
                 P("Verify facts, recipient, procedure and any legal references before use. Janavani has not submitted or transmitted this document."),
                 *links,
                 A("Return to Janavani", href="/"),
