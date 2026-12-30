@@ -84,6 +84,9 @@ def register_webapp_entry_routes(
                             Option("Representation", value="representation"),
                             Option("Objection", value="objection"),
                             Option("Non-consent notice", value="non_consent"),
+                            Option("Corruption complaint", value="corruption"),
+                            Option("Official misconduct complaint", value="misbehaviour"),
+                            Option("Transfer concern", value="transfer_concern"),
                             Option("Contract / other legal draft", value="other"),
                         ),
                         Textarea(
