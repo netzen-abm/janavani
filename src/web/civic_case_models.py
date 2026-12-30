@@ -63,6 +63,9 @@ class LetterDraftRequestModel(BaseModel):
     jurisdiction: str | None = Field(default=None, max_length=500)
     language: str = Field(default="en", min_length=2, max_length=12)
     document_type: str = Field(default="Civic document", max_length=120)
+    recipient_name: str = Field(default="", max_length=240)
+    recipient_address: str = Field(default="", max_length=2000)
+    recipient_email: str | None = Field(default=None, max_length=320)
 
 
 class DocumentReviewRequestModel(BaseModel):
