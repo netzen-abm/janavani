@@ -53,6 +53,8 @@ services:
         value: janavani-identity
       - key: JANAVANI_IDENTITY_ASSERTION_AUDIENCE
         value: janavani-api
+      - key: JANAVANI_LOCAL_VAULT_SCOPE_SECRET
+        sync: false
       - key: JANAVANI_IDENTITY_REPLAY_REDIS_URL
         sync: false
       - key: OPENROUTER_API_KEY
