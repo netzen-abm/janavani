@@ -14,6 +14,7 @@ def establish_web_session(request: Request, response: Response, client: Any) -> 
     if getattr(client, "session_token", None) or not getattr(client, "identity_assertion", None):
         return
     result = client.exchange_identity_assertion()
+    client.identity_assertion = None
     token, expires_in = result.get("session_token"), result.get("expires_in")
     if (
         not isinstance(token, str) or not token or "." in token

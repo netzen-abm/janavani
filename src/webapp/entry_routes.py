@@ -25,19 +25,20 @@ def register_webapp_entry_routes(
     """Register the WebApp home page and explicitly consented case creation."""
 
     @rt("/local-vault/scope")
-    def get_local_vault_scope(request: Request, response: Response):
+    def get_local_vault_scope(request: Request):
         """Exchange the one-use gateway assertion, then return the stable local namespace."""
         private_headers = {
             "Cache-Control": "no-store, private", "Pragma": "no-cache",
-            "Vary": "Cookie", "X-Content-Type-Options": "nosniff",
-            "Referrer-Policy": "no-referrer",
+            "Vary": "Cookie", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer",
         }
         try:
             client = client_factory(request)
-            establish_web_session(request, response, client)
-            result = client.get_local_vault_scope()
-            response.headers.update(private_headers)
-            return result
+            cookie_response = Response()
+            establish_web_session(request, cookie_response, client)
+            output = JSONResponse(client.get_local_vault_scope(), headers=private_headers)
+            for cookie in cookie_response.headers.getlist("set-cookie"):
+                output.headers.append("set-cookie", cookie)
+            return output
         except (RuntimeError, ValueError):
             return JSONResponse({"error": "Sign-in required"}, status_code=401, headers=private_headers)
         except Exception:
@@ -52,7 +53,7 @@ def register_webapp_entry_routes(
             try:
                 revoked = bool(client.revoke_session())
             except Exception:
-                revoked = False
+                return JSONResponse({"error": "Sign-out could not be completed. Retry."}, status_code=503, headers={"Cache-Control": "no-store, private"})
         response = RedirectResponse("/", status_code=303)
         clear_web_session_cookies(response, secure=request.url.scheme.lower() == "https")
         response.headers["Cache-Control"] = "no-store, private"
@@ -85,10 +86,7 @@ def register_webapp_entry_routes(
                         href="/ai-drafting",
                         style="display: inline-block; margin-top: 1rem;",
                     ),
-                    *(
-                        [Form(action="/logout", method="post")(Button("Sign out", type="submit"))]
-                        if request.cookies.get("janavani_identity_session") else []
-                    ),
+                    *([Form(action="/logout", method="post")(Button("Sign out", type="submit"))] if request.cookies.get("janavani_identity_session") else []),
                     style="text-align: center; margin-bottom: 3rem;",
                 ),
                 Div(

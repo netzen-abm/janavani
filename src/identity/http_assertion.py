@@ -123,6 +123,10 @@ def require_authenticated_identity(
     assertion = authorization.removeprefix("Bearer ").strip()
     if not assertion:
         raise HTTPException(status_code=401, detail="Authenticated identity required")
+    expected_issuer = os.getenv("JANAVANI_IDENTITY_ASSERTION_ISSUER", "").strip()
+    expected_audience = os.getenv("JANAVANI_IDENTITY_ASSERTION_AUDIENCE", "").strip()
+    if not expected_issuer or not expected_audience:
+        raise HTTPException(status_code=503, detail="Identity assertion issuer and audience are not configured")
     if "." not in assertion:
         from src.identity.http_session_identity import resolve_session_identity
         return resolve_session_identity(assertion, request_id)
