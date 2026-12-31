@@ -62,19 +62,34 @@ def test_active_deployment_manifests_select_canonical_runtime():
     assert "src/web.py" not in render
 
 
-def test_render_declares_independent_web_and_telegram_webhook_services():
+def test_render_declares_web_surfaces_and_leaves_telegram_on_its_designated_host():
     render = (ROOT / "render.yaml").read_text(encoding="utf-8")
 
-    assert "name: janavani-web-api" in render
-    assert "name: janavani-telegram-webhook" in render
-    assert render.count("type: web") >= 2
+    expected_services = (
+        "name: janavani-web-api",
+        "name: janavani-dynamic-web",
+        "name: janavani-webapp",
+    )
+    for service in expected_services:
+        assert service in render
+
+    # Railway remains the designated webhook host until an explicit provider
+    # migration retires the existing endpoint before registering another.
+    forbidden_telegram_services = (
+        "name: janavani-telegram-webhook",
+        "src.web.telegram_webhook_app:app",
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_WEBHOOK_URL",
+        "JANAVANI_TELEGRAM_INBOX_DSN",
+        "JANAVANI_TELEGRAM_INBOX_ENCRYPTION_KEYS",
+        "python src/bot_telegram.py",
+    )
+    for marker in forbidden_telegram_services:
+        assert marker not in render
+
+    assert render.count("type: web") == 3
     assert "type: worker" not in render
     assert "src.web.canonical_app:app" in render
-    assert "src.web.telegram_webhook_app:app" in render
-    assert "python src/bot_telegram.py" not in render
-
-    web_start = "uvicorn src.web.canonical_app:app --host 0.0.0.0 --port $PORT"
-    telegram_start = "uvicorn src.web.telegram_webhook_app:app --host 0.0.0.0 --port $PORT"
-    assert web_start in render
-    assert telegram_start in render
+    assert "src.dynamic_web.main:app" in render
+    assert "src.webapp.main:app" in render
     assert "subprocess" not in render
