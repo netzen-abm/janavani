@@ -25,6 +25,14 @@ from src.capabilities.consent_contract import (
 )
 from src.capabilities.consent_access import ConsentAccessMixin
 
+__all__ = (
+    "CAPABILITY_ID",
+    "ConsentCapability",
+    "ConsentResult",
+    "PURPOSE_DOCUMENT_PREPARATION",
+    "PURPOSE_SUBMISSION",
+)
+
 class ConsentCapability(ConsentAccessMixin):
     """Shared boundary for explicit, purpose- and scope-bound consent."""
 

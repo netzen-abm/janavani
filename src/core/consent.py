@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 
 
@@ -62,12 +62,12 @@ class Consent:
         if self.expires_at is None:
             return True
         try:
-            expiry = datetime.fromisoformat(self.expires_at.replace("Z", "+00:00"))
-            instant = now or datetime.now(timezone.utc)
+            expiry = datetime.fromisoformat(self.expires_at)
+            instant = now or datetime.now(UTC)
             if expiry.tzinfo is None:
-                expiry = expiry.replace(tzinfo=timezone.utc)
+                expiry = expiry.replace(tzinfo=UTC)
             if instant.tzinfo is None:
-                instant = instant.replace(tzinfo=timezone.utc)
+                instant = instant.replace(tzinfo=UTC)
             return instant < expiry
         except (TypeError, ValueError, AttributeError):
             return False

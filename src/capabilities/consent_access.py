@@ -10,8 +10,8 @@ from src.capabilities.consent_contract import (
     PURPOSE_DOCUMENT_PREPARATION,
     ConsentResult,
 )
-from src.core.consent import Consent, ConsentGrantType
 from src.core.civic_case import CaseEvent, CaseEventType, CivicCase
+from src.core.consent import Consent, ConsentGrantType
 from src.identity.context import IdentityContext
 
 
