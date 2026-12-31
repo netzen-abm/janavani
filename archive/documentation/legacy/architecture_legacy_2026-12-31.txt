@@ -1,0 +1,36 @@
+ARCHIVED — 31 December 2026
+
+Historical architecture sketch retained for traceability. It contains superseded Web-MVP, microservice and transient-storage assumptions. Do not use it as a runtime or deployment specification. Current authority: docs/DOCUMENTATION_INDEX.md, docs/SOURCE_OF_TRUTH.md, docs/ARCHITECTURE.md and docs/architecture/PROJECT_STRUCTURE.md.
+
+========================================================================================
+                 JANAVANI DECOUPLED AGENTIC AI SYSTEM ARCHITECTURE
+========================================================================================
+
+ [独立したクライアント・インターフェース]
+ ┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
+ │ Telegram Bot │   │   Web MVP    │   │ Android App  │   │  iOS/Other   │
+ └──────┬───────┘   └──────┬───────┘   └──────┬───────┘   └──────┬───────┘
+        │                  │                  │                  │
+        └──────────────────┼──────────────────┴──────────────────┘
+                           │ (HTTPS Request with X-Janavani-Interface-Token Header)
+                           ▼
+             ┌──────────────────────────┐
+             │  NGINX Reverse Proxy     │ [SSL Termination / Rate Limiting Zone]
+             └─────────────┬────────────┘
+                           │ (Internal Network Routing over Port 8000 Bridge)
+                           ▼
+ ┌─────────────────────────────────────────────────────────────────────────────────────┐
+ │ DOCKER CONTAINER SANDBOX MESH NETWORK                                               │
+ │                                                                                     │
+ │  ┌─────────────────────────────────┐       ┌─────────────────────────────────────┐  │
+ │  │ FastAPI Service Core            │       │ Local Privacy Engine                │  │
+ │  │ (src/web/app.py)                │◄─────►│ (PrivacyPreservingTokenizer)        │  │
+ │  └───────┬─────────────────┬───────┘       └─────────────────────────────────────┘  │
+ │          │                 │                                                        │
+ │          ▼                 ▼                                                        │
+ │  ┌───────────────┐ ┌───────────────┐       ┌─────────────────────────────────────┐  │
+ │  │ OpenRouter API│ │HuggingFace API│       │ Volatile In-Memory Grid (Redis)     │  │
+ │  │ (Legal Model) │ │(IIT Madras TM)│◄─────►│ (Zero Persistent Storage Matrix)    │  │
+ │  └───────────────┘ └───────────────┘       └─────────────────────────────────────┘  │
+ │                                                                                     │
+ └─────────────────────────────────────────────────────────────────────────────────────┘
