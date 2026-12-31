@@ -29,7 +29,6 @@ from .replay_store import (
     ReplayProtectionUnavailable,
 )
 
-
 @dataclass(frozen=True)
 class IdentityAssertionVerifier:
     secret: bytes
@@ -114,23 +113,23 @@ class IdentityAssertionVerifier:
             capabilities=frozenset(_string_values(payload.get("capabilities", []))),
         )
 
-
 def require_authenticated_identity(
     authorization: str | None = Header(default=None),
     request_id: str | None = Header(default=None, alias="X-Request-ID"),
 ) -> IdentityContext:
     """Resolve a verified identity assertion into the canonical request context."""
-    secret_value = os.getenv("JANAVANI_IDENTITY_ASSERTION_SECRET", "").strip()
-    if not secret_value:
-        raise HTTPException(
-            status_code=503,
-            detail="Authenticated identity gateway is not configured",
-        )
-
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Authenticated identity required")
-
     assertion = authorization.removeprefix("Bearer ").strip()
+    if not assertion:
+        raise HTTPException(status_code=401, detail="Authenticated identity required")
+    if "." not in assertion:
+        from src.identity.http_session_identity import resolve_session_identity
+        return resolve_session_identity(assertion, request_id)
+
+    secret_value = os.getenv("JANAVANI_IDENTITY_ASSERTION_SECRET", "").strip()
+    if not secret_value:
+        raise HTTPException(status_code=503, detail="Authenticated identity gateway is not configured")
     replay_url = os.getenv("JANAVANI_IDENTITY_REPLAY_REDIS_URL", "").strip()
     if not replay_url:
         raise HTTPException(
@@ -165,11 +164,9 @@ def require_authenticated_identity(
 
     return IdentityContext(principal=context.principal, request_id=request_id)
 
-
 def _b64decode(value: str) -> bytes:
     padding = "=" * (-len(value) % 4)
     return base64.urlsafe_b64decode(value + padding)
-
 
 def _string_values(values: Iterable[object]) -> list[str]:
     if isinstance(values, (str, bytes)):

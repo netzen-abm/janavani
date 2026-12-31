@@ -16,6 +16,7 @@ from src.web.citizen_document_formats_router import router as citizen_document_f
 from src.web.feedback_router import router as feedback_router
 from src.web.land_router import router as land_router
 from src.web.sos_router import router as sos_router
+from src.identity.http_session import router as identity_session_router
 from src.web.legislative_router import router as legislative_router
 
 
@@ -24,6 +25,7 @@ def create_canonical_app() -> FastAPI:
     validate_runtime_configuration()
     app = FastAPI(title="Janavani Platform API", version="canonical-m3")
 
+    app.include_router(identity_session_router)
     app.include_router(feedback_router)
     app.include_router(legislative_router)
     app.include_router(constitutional_router)

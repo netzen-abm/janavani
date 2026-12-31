@@ -14,14 +14,46 @@ import httpx
 class JanavaniWebAPIClient:
     """Call canonical civic endpoints without duplicating domain logic."""
 
-    def __init__(self, *, base_url: str | None = None, identity_assertion: str | None = None) -> None:
+    def __init__(
+        self, *, base_url: str | None = None,
+        identity_assertion: str | None = None, session_token: str | None = None,
+    ) -> None:
         self.base_url = (base_url or os.getenv("JANAVANI_WEB_API_URL", "http://127.0.0.1:8000")).rstrip("/")
         self.identity_assertion = identity_assertion
+        self.session_token = session_token
+
+    @property
+    def is_authenticated(self) -> bool:
+        return bool(self.session_token or self.identity_assertion)
 
     def _headers(self) -> dict[str, str]:
-        if not self.identity_assertion:
+        token = self.session_token or self.identity_assertion
+        if not token:
             raise RuntimeError("Authenticated Web identity is not configured")
-        return {"Authorization": f"Bearer {self.identity_assertion}"}
+        return {"Authorization": f"Bearer {token}"}
+
+    def exchange_identity_assertion(self) -> dict[str, Any]:
+        """Exchange a one-use assertion for a bounded server-side session."""
+        if not self.identity_assertion:
+            raise RuntimeError("A trusted identity assertion is required for session exchange")
+        response = httpx.post(
+            self.base_url + "/identity/sessions/exchange",
+            headers={"Authorization": f"Bearer {self.identity_assertion}"}, timeout=10.0,
+        )
+        response.raise_for_status()
+        result = response.json()
+        self.session_token = result.get("session_token")
+        self.identity_assertion = None
+        return result
+
+    def revoke_session(self) -> bool:
+        """Revoke the current server-side session."""
+        if not self.session_token:
+            return False
+        response = httpx.post(self.base_url + "/identity/sessions/revoke",
+                              headers=self._headers(), timeout=10.0)
+        response.raise_for_status()
+        return bool(response.json().get("revoked"))
 
     def _get_json(self, path: str, *, timeout: float = 20.0) -> dict[str, Any]:
         response = httpx.get(self.base_url + path, headers=self._headers(), timeout=timeout)
@@ -71,7 +103,7 @@ class JanavaniWebAPIClient:
     def preview_civic_draft(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Request a transient preview; identity is optional unless a private format is used."""
         return self._post_json("/civic/drafts/preview", payload, timeout=45.0,
-                               authenticated=bool(self.identity_assertion))
+                               authenticated=self.is_authenticated)
 
     def record_explicit_consent(
         self, case_id: str, *, action_id: str,
@@ -136,5 +168,8 @@ class JanavaniWebAPIClient:
 def client_for_request(request: object) -> JanavaniWebAPIClient:
     """Build a citizen-scoped API client from a trusted gateway assertion cookie."""
     cookies = getattr(request, "cookies", {})
+    session = cookies.get("janavani_identity_session") if cookies else None
     assertion = cookies.get("janavani_identity_assertion") if cookies else None
-    return JanavaniWebAPIClient(identity_assertion=assertion)
+    return JanavaniWebAPIClient(
+        session_token=session, identity_assertion=assertion if not session else None,
+    )

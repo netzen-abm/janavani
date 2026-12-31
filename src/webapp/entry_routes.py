@@ -12,7 +12,11 @@ from typing import Any
 from fasthtml.common import (
     A, Button, Div, Form, H1, H2, H3, Img, Input, Label, Option, P, Script, Select, Textarea, Title,
 )
+from fastapi import Response
 from starlette.requests import Request
+from starlette.responses import JSONResponse, RedirectResponse
+
+from src.webapp.services.identity_session import clear_web_session_cookies, establish_web_session
 
 
 def register_webapp_entry_routes(
@@ -21,25 +25,42 @@ def register_webapp_entry_routes(
     """Register the WebApp home page and explicitly consented case creation."""
 
     @rt("/local-vault/scope")
-    def get_local_vault_scope(request: Request):
-        """Proxy the authenticated account namespace without exposing identity data."""
-        from starlette.responses import JSONResponse
+    def get_local_vault_scope(request: Request, response: Response):
+        """Exchange the one-use gateway assertion, then return the stable local namespace."""
         private_headers = {
-            "Cache-Control": "no-store, private",
-            "Pragma": "no-cache",
-            "Vary": "Cookie",
-            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "no-store, private", "Pragma": "no-cache",
+            "Vary": "Cookie", "X-Content-Type-Options": "nosniff",
             "Referrer-Policy": "no-referrer",
         }
         try:
-            return JSONResponse(client_factory(request).get_local_vault_scope(), headers=private_headers)
+            client = client_factory(request)
+            establish_web_session(request, response, client)
+            result = client.get_local_vault_scope()
+            response.headers.update(private_headers)
+            return result
         except (RuntimeError, ValueError):
             return JSONResponse({"error": "Sign-in required"}, status_code=401, headers=private_headers)
         except Exception:
             return JSONResponse({"error": "Local vault scope unavailable"}, status_code=503, headers=private_headers)
 
+    @rt("/logout")
+    def post_logout(request: Request):
+        """Revoke the bounded server session and clear browser credentials."""
+        client = client_factory(request)
+        revoked = False
+        if getattr(client, "session_token", None):
+            try:
+                revoked = bool(client.revoke_session())
+            except Exception:
+                revoked = False
+        response = RedirectResponse("/", status_code=303)
+        clear_web_session_cookies(response, secure=request.url.scheme.lower() == "https")
+        response.headers["Cache-Control"] = "no-store, private"
+        response.headers["X-Janavani-Session-Revoke"] = "confirmed" if revoked else "not-confirmed"
+        return response
+
     @rt("/")
-    def get_home():
+    def get_home(request: Request):
         """Render the case-workspace entry point."""
         return (
             Title("🇮🇳 Janavani — Citizen Action Hub"),
@@ -63,6 +84,10 @@ def register_webapp_entry_routes(
                         "Start a letter, complaint or RTI draft",
                         href="/ai-drafting",
                         style="display: inline-block; margin-top: 1rem;",
+                    ),
+                    *(
+                        [Form(action="/logout", method="post")(Button("Sign out", type="submit"))]
+                        if request.cookies.get("janavani_identity_session") else []
                     ),
                     style="text-align: center; margin-bottom: 3rem;",
                 ),

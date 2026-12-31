@@ -22,7 +22,7 @@ _TEMPLATES = {
 
 
 def _authenticated(client) -> bool:
-    return bool(client.identity_assertion)
+    return bool(getattr(client, "session_token", None) or getattr(client, "identity_assertion", None))
 
 
 def _lines(value: str) -> tuple[str, ...]:

@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from fasthtml.common import Link, Script, Style, fast_app
 from fastapi.responses import FileResponse, JSONResponse
@@ -78,8 +79,32 @@ register_citizen_format_routes(rt, client_factory=lambda request: client_for_req
 register_brand_assets(rt)
 
 
+def _same_origin_session_request(request) -> bool:
+    origin = request.headers.get("origin", "")
+    try:
+        parsed = urlsplit(origin)
+        expected = (request.url.scheme.lower(), request.url.netloc.lower())
+        supplied = (parsed.scheme.lower(), parsed.netloc.lower())
+        return bool(origin and supplied == expected and not parsed.path and not parsed.query and not parsed.fragment)
+    except ValueError:
+        return False
+
+
 async def protect_user_generated_responses(request, call_next):
-    """Prevent browsers and intermediaries from caching citizen-submitted POST responses."""
+    """Prevent CSRF on cookie-authenticated writes and block caching of citizen responses."""
+    session_cookie = request.cookies.get("janavani_identity_session")
+    if (
+        session_cookie and request.method in {"POST", "PUT", "PATCH", "DELETE"}
+        and (
+            not _same_origin_session_request(request)
+            or request.headers.get("sec-fetch-site", "same-origin").lower() in {"cross-site", "none"}
+        )
+    ):
+        return JSONResponse(
+            {"detail": "Cross-origin request rejected"},
+            status_code=403,
+            headers={"Cache-Control": "no-store, private", "Vary": "Origin"},
+        )
     response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "no-referrer")
