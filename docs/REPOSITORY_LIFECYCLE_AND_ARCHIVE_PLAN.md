@@ -237,3 +237,18 @@ Each batch should have:
 First complete the App/DApp runtime and dependency map. Then archive or migrate specific components based on evidence.
 
 This keeps the repository safe while still aggressively reducing architectural duplication.
+
+
+## 2026-12-31 correction — Web prototype retirement
+
+The historical entry above records the state observed during the September 2026 audit. It must not be read as current ownership.
+
+On the `feat/canonical-civic-action-vertical-slice` convergence candidate, the full tracked-tree scan showed no active runtime, import, test, CI/build or deployment consumer for the two remaining files under `src/web_mvp/`. The canonical WebApp package is `src/webapp/`; API assembly is `src/web/`; the public Dynamic Web is `src/dynamic_web/`.
+
+The remaining onboarding guide and empty `services/__init__.py` were first copied to `archive/legacy/web_mvp/` with an archive manifest, then removed from the active tree. The archived guide is explicitly marked historical; its broad statements about postal legal obligations were not verified across jurisdictions and must not be used as current citizen guidance.
+
+A separate zero-byte placeholder scan found five empty pytest modules with no test bodies. Their retirement record is `archive/legacy/empty-test-placeholders/README.md`; the empty active test files were removed. Three other empty files were kept: a data path and two Python package markers. Their emptiness alone does not justify deletion.
+
+The old `docs/architecture.txt` sketch was archived as `archive/documentation/legacy/architecture_legacy_2026-12-31.txt`. The superseded 11 August repository audit was preserved at `archive/documentation/legacy/REPOSITORY_AUDIT_2026-08-11.md`; the stable `docs/REPOSITORY_AUDIT.md` path now contains the current register.
+
+This update was applied to the existing convergence branch only. The branch count remained eight; no production database, deployment target or branch was modified.
