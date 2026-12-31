@@ -48,6 +48,11 @@ def test_ai_draft_command_starts_with_template_choice_and_no_remote_call():
     assert get_state(user_id) == WAITING_FOR_CIVIC_DRAFT_TYPE
     notice = message.reply_text.await_args.args[0]
     assert "not saved to a Janavani Case or submitted" in notice
+    assert "kept only in this bot process for up to 15 minutes" in notice
+    assert "lost if the process restarts" in notice
+    assert "not an end-to-end encrypted Telegram Secret Chat" in notice
+    assert "Telegram and Janavani's bot service process messages" in notice
+    assert "do not send identity documents, highly sensitive personal details, or original evidence" in notice
     assert "24-hour expiry window" in notice
     assert "encrypted payloads may remain until cleanup resumes" in notice
     assert "Remote AI improvement is temporarily disabled" in notice

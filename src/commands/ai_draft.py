@@ -48,15 +48,18 @@ async def ai_draft_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -
     get_session(user.id).pop("ai_draft_template", None)
     set_state(user.id, WAITING_FOR_CIVIC_DRAFT_TYPE)
     await message.reply_text(
-        "Choose a reusable document format. The draft preview is kept only in short-lived "
-        "process memory; it is not saved to a Janavani Case or submitted. To support reliable "
-        "delivery, pending Telegram updates are encrypted in a processing queue with a 24-hour "
-        "expiry window. Expired payloads are cleared when the queue worker is running; if the "
-        "worker is unavailable, encrypted payloads may remain until cleanup resumes. Processed "
-        "or terminal queue records have their message payload cleared. Telegram also processes "
-        "messages sent to this bot. Remote AI improvement is temporarily disabled for free-text "
-        "issue narratives and pasted drafts while Janavani implements a privacy-safe minimized-input "
-        "boundary. The bot will not send that raw text to a remote AI provider.",
+        "Choose a reusable document format. Text entered for the draft is kept only in this "
+        "bot process for up to 15 minutes; it is not saved to a Janavani Case or submitted, "
+        "and it is lost if the process restarts. This is not an end-to-end encrypted Telegram "
+        "Secret Chat: Telegram and Janavani's bot service process messages sent here. Please do "
+        "not send identity documents, highly sensitive personal details, or original evidence. "
+        "To support reliable delivery, pending Telegram updates are encrypted in a processing "
+        "queue with a 24-hour expiry window. Expired payloads are cleared when the queue worker "
+        "is running; if the worker is unavailable, encrypted payloads may remain until cleanup "
+        "resumes. Processed or terminal queue records have their message payload cleared. Remote "
+        "AI improvement is temporarily disabled for free-text issue narratives and pasted drafts "
+        "while Janavani implements a privacy-safe minimized-input boundary. The bot will not send "
+        "that raw text to a remote AI provider.",
         reply_markup=_type_keyboard(),
     )
 

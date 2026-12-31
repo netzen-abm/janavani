@@ -1,12 +1,12 @@
-"""Ephemeral Telegram workflow state.
+"""Process-local Telegram workflow state and short-lived draft buffers.
 
-Privacy invariant:
-- This state is process-local only.
-- It must never contain citizen names, addresses, contact details, identity
-  documents, raw issue narratives, evidence bytes, or other personal/sensitive
-  content.
-- Citizen content is consumed from the current Telegram update when required
-  and is not copied into this session store.
+The allow-listed civic-draft buffer can temporarily contain citizen-entered
+issue text, subject, pasted draft text, jurisdiction, requested records and
+conditions. It is held in this process only and is cleared after its 15-minute
+TTL or an explicit discard. It is not durable, is lost on process restart, and
+must never be serialized, logged, or copied to durable Case repositories by
+these helpers. The separate encrypted webhook inbox buffers pending updates;
+it does not restore this conversation state after a restart.
 """
 from __future__ import annotations
 
@@ -49,10 +49,10 @@ def clear_session(user_id: int) -> None:
     user_sessions.pop(user_id, None)
 
 
-# IMPORTANT: citizen content may exist only through the explicit ephemeral helpers above. It must never be persisted, serialized, logged, or sent to a durable Janavani repository.
-# Do not persist this mapping, serialize it, log it, or send it to a storage adapter.
-# A Telegram transport necessarily receives message content transiently; Janavani
-# treats that processing as an ephemeral transport boundary, not citizen storage.
+# Citizen text is permitted only in the explicit, TTL-bounded helpers above.
+# Do not persist or serialize this mapping, log its values, or pass them to a
+# durable Janavani repository. Telegram itself processes the messages sent to
+# the bot; this in-memory boundary is not end-to-end encryption.
 
 
 def set_ephemeral_issue(user_id: int, value: str) -> None:
