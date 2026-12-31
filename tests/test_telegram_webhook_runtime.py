@@ -130,12 +130,31 @@ def test_standalone_telegram_entry_point_fails_closed():
         main()
 
 
-def test_render_manifest_declares_webhook_and_not_polling():
+def test_render_manifest_keeps_telegram_webhook_on_railway_and_disables_polling():
     source = Path(__file__).resolve().parents[1] / "render.yaml"
     manifest = source.read_text(encoding="utf-8")
 
-    assert "src.web.telegram_webhook_app:app" in manifest
-    assert "python src/bot_telegram.py" not in manifest
+    # Render owns these three product services only. The existing Railway
+    # deployment is the designated webhook host until a deliberate migration.
+    for service in (
+        "name: janavani-web-api",
+        "name: janavani-webapp",
+        "name: janavani-dynamic-web",
+    ):
+        assert service in manifest
+
+    # One Telegram bot token must not be registered by competing webhook hosts.
+    for forbidden in (
+        "name: janavani-telegram-webhook",
+        "src.web.telegram_webhook_app:app",
+        "TELEGRAM_BOT_TOKEN",
+        "TELEGRAM_WEBHOOK_URL",
+        "JANAVANI_TELEGRAM_INBOX_DSN",
+        "JANAVANI_TELEGRAM_INBOX_ENCRYPTION_KEYS",
+        "python src/bot_telegram.py",
+    ):
+        assert forbidden not in manifest
+    assert "Railway service is the designated Telegram webhook host" in manifest
 
 
 def test_start_discloses_telegram_data_boundary():

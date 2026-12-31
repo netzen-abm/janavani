@@ -1,3 +1,8 @@
+# Deployment ownership boundary:
+# Render owns the canonical API, WebApp and public Dynamic Web only.
+# The already-configured Railway service is the designated Telegram webhook host.
+# Do not add a second webhook service here with the same bot token. A provider
+# migration must explicitly retire the prior webhook endpoint before cutover.
 services:
   - type: web
     name: janavani-web-api
@@ -90,54 +95,3 @@ services:
       - key: JANAVANI_WEB_API_URL
         sync: false
 
-  - type: web
-    name: janavani-telegram-webhook
-    env: python
-    # Free instances may cold-start. Use an always-on plan before production launch.
-    plan: free
-    buildCommand: pip install -r requirements.txt
-    startCommand: PYTHONPATH=src uvicorn src.web.telegram_webhook_app:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /liveness
-    envVars:
-      - key: TELEGRAM_BOT_TOKEN
-        sync: false
-      - key: OPENROUTER_API_KEY
-        sync: false
-      - key: LEGAL_DRAFTING_MODEL
-        value: meta-llama/llama-3.1-70b-instruct
-      - key: TELEGRAM_WEBHOOK_SECRET
-        sync: false
-      - key: TELEGRAM_WEBHOOK_URL
-        sync: false
-      - key: JANAVANI_TELEGRAM_INBOX_DSN
-        sync: false
-      - key: JANAVANI_TELEGRAM_INBOX_ENCRYPTION_KEYS
-        sync: false
-      - key: JANAVANI_RUNTIME_MODE
-        value: production
-      - key: JANAVANI_CASE_REPOSITORY_PROVIDER
-        value: postgres
-      - key: JANAVANI_ARTIFACT_REPOSITORY_PROVIDER
-        value: postgres
-      - key: JANAVANI_EVIDENCE_REPOSITORY_PROVIDER
-        value: postgres
-      - key: JANAVANI_AUTHORITY_REPOSITORY_PROVIDER
-        value: postgres
-      - key: JANAVANI_CONSENT_REPOSITORY_PROVIDER
-        value: postgres
-      - key: JANAVANI_ACCOUNTABILITY_FEEDBACK_REPOSITORY_PROVIDER
-        value: postgres
-      - key: JANAVANI_EXTERNAL_IDENTITY_LINKS_REPOSITORY_PROVIDER
-        value: postgres
-      - key: JANAVANI_ARTIFACT_BLOB_PROVIDER
-        value: s3
-      - key: JANAVANI_ACCOUNTABILITY_FEEDBACK_DSN
-        sync: false
-      - key: JANAVANI_POSTGRES_DSN
-        sync: false
-      - key: JANAVANI_IDENTITY_LINKS_DSN
-        sync: false
-      - key: JANAVANI_ARTIFACT_S3_BUCKET
-        sync: false
-      - key: JANAVANI_ARTIFACT_S3_ENDPOINT_URL
-        sync: false
