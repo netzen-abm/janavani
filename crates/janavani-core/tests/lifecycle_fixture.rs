@@ -1,5 +1,4 @@
-use janavani_core::CaseStatus;
-use serde_json::Value;
+use janavani_core::{CaseStatus, CaseType, CivicCase};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
