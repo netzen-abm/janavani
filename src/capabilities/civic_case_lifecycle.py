@@ -22,12 +22,14 @@ class CivicCaseLifecycleMixin:
         )
 
     def approve(
-        self, case_id: str, *, identity: IdentityContext,
+        self, case_id: str, *, identity: IdentityContext, source_ref: str,
+        explicit_user_approval: bool = False,
         subject: str | None = None, narrative: str | None = None,
         execution_context: CapabilityExecutionContext | None = None,
     ) -> CivicCaseResult:
         return self.transition(
             case_id, action="case:mark_ready", identity=identity,
+            source_ref=source_ref, explicit_user_approval=explicit_user_approval,
             subject=subject, narrative=narrative, execution_context=execution_context,
         )
 
@@ -47,7 +49,7 @@ class CivicCaseLifecycleMixin:
     ) -> CivicCaseResult:
         transitions = {
             "case:start_review": ("case:review", CivicCase.start_review, False),
-            "case:mark_ready": ("case:write", CivicCase.mark_ready, False),
+            "case:mark_ready": ("case:write", CivicCase.mark_ready, True),
             "case:begin_submission": ("case:write", CivicCase.begin_submission, False),
             "case:queue_submission": ("case:write", CivicCase.queue_submission, False),
             "case:submit": ("case:write", CivicCase.submit, True),
@@ -60,6 +62,11 @@ class CivicCaseLifecycleMixin:
         }
         if action not in transitions:
             raise ValueError(f"Unsupported civic case transition: {action}")
+        if action == "case:mark_ready":
+            if not source_ref or not source_ref.strip():
+                raise ValueError("An exact reviewed-document reference is required")
+            if not explicit_user_approval:
+                raise PermissionError("Explicit document approval is required")
         capability, transition_fn, high_risk = transitions[action]
         self._validate_execution_context(execution_context, identity, action=action, resource_id=case_id)
         if subject is not None or narrative is not None:
@@ -88,8 +95,9 @@ class CivicCaseLifecycleMixin:
         if action in {"case:report_sent", "case:report_response", "case:report_no_response", "case:acknowledge",
                       "case:verify_resolution", "case:reopen_resolution"}:
             kwargs["source_channel"] = source_channel
-        if action in {"case:report_response", "case:acknowledge", "case:verify_resolution"}:
+        if action in {"case:mark_ready", "case:report_response", "case:acknowledge", "case:verify_resolution"}:
             kwargs["source_ref"] = source_ref
+        if action in {"case:report_response", "case:acknowledge", "case:verify_resolution"}:
             kwargs["notes"] = notes
         if action == "case:reopen_resolution":
             kwargs["notes"] = notes

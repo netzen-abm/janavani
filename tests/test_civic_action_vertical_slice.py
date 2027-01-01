@@ -130,7 +130,11 @@ def test_complete_civic_action_path_uses_shared_boundaries():
 
     review_result = slice_.start_review(case.case_id, identity=actor)
     assert review_result.case.status.value == "review"
-    ready = slice_.approve(case.case_id, identity=actor)
+    ready = slice_.approve(
+        case.case_id, identity=actor,
+        source_ref="document-approval:v1:" + "a" * 64,
+        explicit_user_approval=True,
+    )
     assert ready.case.status.value == "ready"
 
     result = slice_.submit(
@@ -162,7 +166,10 @@ def test_vertical_slice_cannot_submit_without_explicit_approval():
     )
     slice_.prepare_document(case.case_id, identity=actor, document_id="doc-1")
     slice_.start_review(case.case_id, identity=actor)
-    slice_.approve(case.case_id, identity=actor)
+    slice_.approve(
+        case.case_id, identity=actor, source_ref="document-approval:v1:" + "a" * 64,
+        explicit_user_approval=True,
+    )
 
     import pytest
     with pytest.raises(PermissionError):
@@ -229,7 +236,11 @@ def test_vertical_slice_rejects_submission_for_different_principal():
     )
     slice_.prepare_document(case.case_id, identity=owner, document_id="doc-owner")
     slice_.start_review(case.case_id, identity=owner)
-    slice_.approve(case.case_id, identity=owner)
+    slice_.approve(
+        case.case_id, identity=owner,
+        source_ref="document-approval:v1:" + "a" * 64,
+        explicit_user_approval=True,
+    )
 
     with pytest.raises(LookupError):
         slice_.submit(
@@ -251,7 +262,10 @@ def test_vertical_slice_rejects_forged_execution_context():
     )
     slice_.prepare_document(case.case_id, identity=actor, document_id="doc-context")
     slice_.start_review(case.case_id, identity=actor)
-    slice_.approve(case.case_id, identity=actor)
+    slice_.approve(
+        case.case_id, identity=actor, source_ref="document-approval:v1:" + "a" * 64,
+        explicit_user_approval=True,
+    )
     forged = CapabilityExecutionContext.for_capability(
         actor, capability_id="wrong:capability", action="case:submit", surface="test",
         resource_id=case.case_id, side_effect_class="external_side_effect", idempotency_key="forged-key",

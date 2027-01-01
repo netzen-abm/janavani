@@ -53,7 +53,7 @@ def test_web_client_fails_closed_without_gateway_cookie():
         raise AssertionError("Missing gateway assertion must fail closed")
 
 
-def test_lifecycle_requests_forward_transient_citizen_content(monkeypatch):
+def test_final_approval_sends_only_document_binding_and_explicit_confirmation(monkeypatch):
     import src.webapp.services.api_client as api_module
 
     calls = []
@@ -75,13 +75,18 @@ def test_lifecycle_requests_forward_transient_citizen_content(monkeypatch):
         identity_assertion="signed-user-assertion",
     )
     client.start_review("case-123", subject="Water outage", narrative="Supply stopped.")
-    client.mark_ready("case-123", subject="Water outage", narrative="Supply stopped.")
+    client.mark_ready(
+        "case-123", document_id="doc-123",
+        document_fingerprint="a" * 64, explicit_user_approval=True,
+    )
 
     assert calls[0]["json"] == {
         "subject": "Water outage", "narrative": "Supply stopped."
     }
     assert calls[1]["json"] == {
-        "subject": "Water outage", "narrative": "Supply stopped."
+        "document_id": "doc-123",
+        "document_fingerprint": "a" * 64,
+        "explicit_user_approval": True,
     }
     assert all(
         call["headers"] == {"Authorization": "Bearer signed-user-assertion"}

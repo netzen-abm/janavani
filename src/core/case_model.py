@@ -40,20 +40,28 @@ class CivicCase(CivicCaseOutcomeMixin):
         return self._record(CaseEvent(event_id, self.case_id, CaseEventType.EDITED, occurred_at, actor_id))
 
     def start_review(self, *, event_id: str, occurred_at: str, actor_id: str | None = None) -> CaseEvent:
-        if self.status is not CaseStatus.DRAFT:
-            raise ValueError("Only a draft case can enter review")
+        if self.status not in {CaseStatus.DRAFT, CaseStatus.READY}:
+            raise ValueError("Only a draft or ready case can enter review")
         self._ensure_content()
         self.status = CaseStatus.REVIEW
         return self._record(CaseEvent(event_id, self.case_id, CaseEventType.REVIEW_STARTED, occurred_at, actor_id))
 
-    def mark_ready(self, *, event_id: str, occurred_at: str, actor_id: str | None = None) -> CaseEvent:
-        if self.status not in {CaseStatus.REVIEW, CaseStatus.READY}:
+    def mark_ready(
+        self, *, event_id: str, occurred_at: str, source_ref: str,
+        actor_id: str | None = None,
+    ) -> CaseEvent:
+        if self.status is not CaseStatus.REVIEW:
             raise ValueError(f"Cannot approve {self.status.value} case")
+        if not source_ref.strip():
+            raise ValueError("An exact reviewed-document reference is required")
         self._ensure_content()
         if not self.consent_refs:
             raise PermissionError("Explicit document-delivery consent is required")
         self.status = CaseStatus.READY
-        return self._record(CaseEvent(event_id, self.case_id, CaseEventType.APPROVED, occurred_at, actor_id))
+        return self._record(CaseEvent(
+            event_id, self.case_id, CaseEventType.APPROVED, occurred_at,
+            actor_id, source_ref=source_ref,
+        ))
 
     def begin_submission(self, *, event_id: str, occurred_at: str, actor_id: str | None = None, source_channel: str | None = None) -> CaseEvent:
         if self.status is not CaseStatus.READY:

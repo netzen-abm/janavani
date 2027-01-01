@@ -60,6 +60,7 @@ def test_case_workspace_completes_prepare_review_approval_and_download(monkeypat
         "document_id": "doc-webapp-test",
         "subject": "Streetlight outage",
         "body": "The streetlight has been out for three nights.",
+        "approval_fingerprint": "a" * 64,
         "to": {"name": "Municipal Commissioner", "address": "Municipal Office"},
     }
 
@@ -81,15 +82,18 @@ def test_case_workspace_completes_prepare_review_approval_and_download(monkeypat
         def review_document(self, case_id, **kwargs):
             calls.append(("review_document", case_id, kwargs))
             updated = dict(source_draft)
-            updated.update(subject=kwargs["subject"], body=kwargs["body"])
+            updated.update(
+                subject=kwargs["subject"], body=kwargs["body"],
+                approval_fingerprint="b" * 64,
+            )
             return updated
 
         def start_review(self, case_id, *, subject, narrative):
             calls.append(("start_review", case_id, subject, narrative))
             return {"status": "review"}
 
-        def mark_ready(self, case_id, *, subject, narrative):
-            calls.append(("mark_ready", case_id, subject, narrative))
+        def mark_ready(self, case_id, *, document_id, document_fingerprint, explicit_user_approval):
+            calls.append(("mark_ready", case_id, document_id, document_fingerprint, explicit_user_approval))
             return {"status": "ready"}
 
         def generate_artifact(self, case_id, *, document_id, document_format):
@@ -138,6 +142,7 @@ def test_case_workspace_completes_prepare_review_approval_and_download(monkeypat
     )
     assert reviewed.status_code == 200
     assert "Step 3" in reviewed.text
+    assert 'name="document_fingerprint"' in reviewed.text
     assert ("start_review", "case-test", "Corrected subject",
             "Citizen-reviewed document text.") in calls
 
@@ -145,15 +150,13 @@ def test_case_workspace_completes_prepare_review_approval_and_download(monkeypat
         "/cases/case-test/ready",
         data={
             "document_id": "doc-webapp-test",
-            "subject": "Corrected subject",
-            "narrative": "Citizen-reviewed document text.",
+            "document_fingerprint": "b" * 64,
             "explicit_approval": "yes",
         },
     )
     assert ready.status_code == 200
     assert "Download PDF" in ready.text
-    assert ("mark_ready", "case-test", "Corrected subject",
-            "Citizen-reviewed document text.") in calls
+    assert ("mark_ready", "case-test", "doc-webapp-test", "b" * 64, True) in calls
 
     artifact = client.post(
         "/cases/case-test/artifact",

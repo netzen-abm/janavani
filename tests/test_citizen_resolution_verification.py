@@ -40,7 +40,11 @@ def _resolved_case() -> tuple[CivicCaseCapability, IdentityContext, str]:
         action_id="resolution-verification-consent",
     )
     capability.start_review(case.case_id, identity=identity)
-    capability.approve(case.case_id, identity=identity)
+    capability.approve(
+        case.case_id, identity=identity,
+        source_ref="document-approval:v1:" + "a" * 64,
+        explicit_user_approval=True,
+    )
     capability.transition(case.case_id, action="case:begin_submission", identity=identity)
     capability.transition(case.case_id, action="case:submit", identity=identity, explicit_user_approval=True)
     capability.transition(case.case_id, action="case:acknowledge", identity=identity, source_ref="ack-evidence-1")

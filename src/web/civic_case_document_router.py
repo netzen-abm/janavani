@@ -5,6 +5,8 @@ from fastapi.responses import Response
 from src.capabilities.document_review import DocumentReviewRequest
 from src.capabilities.letter_drafting import LetterDraftRequest
 from src.documents.artifact_service import render_artifact_payload
+from src.core.civic_case import CaseEventType
+from src.capabilities.document_review import DOCUMENT_APPROVAL_REF_PREFIX
 from src.identity.context import IdentityContext
 from src.identity.http_assertion import require_authenticated_identity
 from src.web.civic_case_dependencies import CAPABILITY, CIVIC_ACTION, CONSENT, DOCUMENT_REVIEW
@@ -16,6 +18,17 @@ from src.web.civic_case_models import (
 )
 
 router = APIRouter(tags=["Civic Cases"])
+
+
+def _draft_response(draft, *, identity: IdentityContext) -> dict[str, object]:
+    return serialize_draft(
+        draft,
+        case_id=draft.case_id,
+        submission="not_submitted",
+        approval_fingerprint=DOCUMENT_REVIEW.approval_fingerprint(
+            draft.document_id, identity=identity
+        ),
+    )
 
 @router.get("/{case_id}/document/draft")
 async def build_document_draft(case_id: str, context: IdentityContext = Depends(require_authenticated_identity)) -> dict[str, object]:
@@ -30,7 +43,7 @@ async def build_document_draft(case_id: str, context: IdentityContext = Depends(
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
-    return serialize_draft(prepared.draft, case_id=prepared.case_id, submission="not_submitted")
+    return _draft_response(prepared.draft, identity=context)
 
 @router.post("/{case_id}/document/draft")
 async def prepare_structured_document_draft(
@@ -55,11 +68,7 @@ async def prepare_structured_document_draft(
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return serialize_draft(
-        prepared.draft,
-        case_id=prepared.case_id,
-        submission="not_submitted",
-    )
+    return _draft_response(prepared.draft, identity=context)
 
 
 @router.post("/{case_id}/document/review")
@@ -83,7 +92,7 @@ async def review_document(case_id: str, request: DocumentReviewRequestModel, con
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    return serialize_draft(draft, case_id=draft.case_id, submission="not_submitted")
+    return _draft_response(draft, identity=context)
 
 @router.post("/{case_id}/document/artifact")
 async def generate_document_artifact(case_id: str, request: ArtifactRequest, context: IdentityContext = Depends(require_authenticated_identity)):
@@ -102,6 +111,22 @@ async def generate_document_artifact(case_id: str, request: ArtifactRequest, con
             raise LookupError("Document draft not found")
         if case.status.value != "ready":
             raise ValueError("The citizen must approve the reviewed Case before downloading")
+        approval_event = next(
+            (event for event in reversed(case.events) if event.event_type is CaseEventType.APPROVED),
+            None,
+        )
+        current_fingerprint = DOCUMENT_REVIEW.approval_fingerprint(
+            request.document_id, identity=context
+        )
+        if (
+            approval_event is None
+            or approval_event.source_ref
+            != DOCUMENT_APPROVAL_REF_PREFIX + current_fingerprint
+        ):
+            raise ValueError(
+                "The document or its Case evidence changed after approval. "
+                "Review and approve the current version before downloading."
+            )
         payload = render_artifact_payload(draft, request.document_format)
     except LookupError as exc:
         raise HTTPException(status_code=404, detail="Document draft not found") from exc

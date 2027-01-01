@@ -129,8 +129,8 @@ def register_case_workspace_routes(rt) -> None:
 
     @rt("/cases/{case_id}/ready")
     def post_case_ready(
-        case_id: str, request: Request, document_id: str = "", subject: str = "",
-        narrative: str = "", explicit_approval: str = "",
+        case_id: str, request: Request, document_id: str = "",
+        document_fingerprint: str = "", explicit_approval: str = "",
     ):
         client = client_for_request(request)
         if not _authenticated(client):
@@ -138,7 +138,18 @@ def register_case_workspace_routes(rt) -> None:
         if explicit_approval != "yes":
             return notice("Approval required", "No download was generated because explicit approval was not provided.", case_id=case_id)
         try:
-            client.mark_ready(case_id, subject=subject, narrative=narrative)
+            if not document_id or not re.fullmatch(r"[a-f0-9]{64}", document_fingerprint):
+                return notice(
+                    "Approval expired",
+                    "The reviewed document changed. Return to review and approve the current version.",
+                    case_id=case_id,
+                )
+            client.mark_ready(
+                case_id,
+                document_id=document_id,
+                document_fingerprint=document_fingerprint,
+                explicit_user_approval=True,
+            )
             return download(case_id, document_id)
         except Exception:
             return notice("Approval could not be recorded", "The review copy may have expired. Reopen your local draft and prepare it again.", case_id=case_id)

@@ -31,7 +31,10 @@ def test_transition_helpers_fail_closed():
 def test_transition_matrix_happy_path():
     case = _case()
     case.start_review(event_id="e1", occurred_at="2026-01-01T00:00:00Z")
-    case.mark_ready(event_id="e2", occurred_at="2026-01-01T00:01:00Z")
+    case.mark_ready(
+        event_id="e2", occurred_at="2026-01-01T00:01:00Z",
+        source_ref="document-approval:v1:" + "a" * 64,
+    )
     case.begin_submission(event_id="e3", occurred_at="2026-01-01T00:02:00Z")
     case.queue_submission(event_id="e4", occurred_at="2026-01-01T00:03:00Z")
     case.submit(event_id="e5", occurred_at="2026-01-01T00:04:00Z")
@@ -48,7 +51,10 @@ def test_ready_requires_explicit_consent():
     case = _case(consent=False)
     case.start_review(event_id="e1", occurred_at="2026-01-01T00:00:00Z")
     with pytest.raises(PermissionError):
-        case.mark_ready(event_id="e2", occurred_at="2026-01-01T00:01:00Z")
+        case.mark_ready(
+            event_id="e2", occurred_at="2026-01-01T00:01:00Z",
+            source_ref="document-approval:v1:" + "a" * 64,
+        )
 
 
 def test_invalid_transitions_fail_closed():

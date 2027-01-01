@@ -42,7 +42,11 @@ def _prepared() -> tuple[CivicCaseCapability, InMemoryConsentRepository, InMemor
         action_id="delivery-outcome-consent",
     )
     cases.start_review(case.case_id, identity=identity)
-    cases.approve(case.case_id, identity=identity)
+    cases.approve(
+        case.case_id, identity=identity,
+        source_ref="document-approval:v1:" + "a" * 64,
+        explicit_user_approval=True,
+    )
     current = cases.get_owned(case.case_id, identity=identity)
     assert current is not None
     current.document_refs.append("doc-delivery-outcome")

@@ -129,10 +129,13 @@ class JanavaniWebAPIClient:
         })
 
     def mark_ready(
-        self, case_id: str, *, subject: str | None = None, narrative: str | None = None
+        self, case_id: str, *, document_id: str, document_fingerprint: str,
+        explicit_user_approval: bool,
     ) -> dict[str, Any]:
         return self._post_json(f"/civic/cases/{case_id}/ready", {
-            "subject": subject, "narrative": narrative,
+            "document_id": document_id,
+            "document_fingerprint": document_fingerprint,
+            "explicit_user_approval": explicit_user_approval,
         })
 
     def generate_artifact(

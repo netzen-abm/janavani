@@ -1,8 +1,10 @@
 """Shared user review/edit capability for generated document drafts."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+from hashlib import sha256
 from uuid import uuid4
 
 from src.access.authorization import AuthorizationDecision, AuthorizationRequest, authorize
@@ -14,6 +16,7 @@ from src.identity.context import IdentityContext
 from src.storage.repositories.document_review import DocumentReviewRepository
 
 CAPABILITY_ID = "document:review"
+DOCUMENT_APPROVAL_REF_PREFIX = "document-approval:v1:"
 
 
 @dataclass(frozen=True)
@@ -46,6 +49,25 @@ class DocumentReviewCapability:
         if case is None or document_id not in case.document_refs:
             return None
         return draft
+
+    def approval_fingerprint(self, document_id: str, *, identity: IdentityContext) -> str:
+        """Bind the reviewed document and current Case/evidence context to approval."""
+        draft = self.get_owned(document_id, identity=identity)
+        if draft is None:
+            raise LookupError("Document draft not found")
+        case = self._case_capability.get_owned(draft.case_id, identity=identity)
+        if case is None:
+            raise LookupError("Case not found")
+        payload = {
+            "schema": "janavani.document-approval.v1",
+            "draft": asdict(draft),
+            "case": [case.case_id, case.case_type.value, case.jurisdiction, case.claims,
+                     case.related_organisation_id, case.related_office_id,
+                     case.related_official_id, case.related_representative_id,
+                     sorted(case.evidence_refs)],
+        }
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+        return sha256(encoded.encode("utf-8")).hexdigest()
 
     def save_draft(
         self,

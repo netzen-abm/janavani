@@ -176,8 +176,19 @@ def test_web_completes_case_evidence_consent_document_review_and_artifact(web_st
 
     started = client.post(f"/civic/cases/{case_id}/review", headers=_auth_header(), json={"subject": "Unsafe road condition", "narrative": "The road requires urgent repair."})
     assert started.status_code == 200, started.json()
-    ready = client.post(f"/civic/cases/{case_id}/ready", headers=_auth_header(), json={})
+    ready = client.post(
+        f"/civic/cases/{case_id}/ready", headers=_auth_header(),
+        json={
+            "document_id": document_id,
+            "document_fingerprint": reviewed.json()["approval_fingerprint"],
+            "explicit_user_approval": True,
+        },
+    )
     assert ready.status_code == 200 and ready.json()["status"] == "ready"
+    approved_case = cases.get(case_id)
+    assert approved_case.events[-1].source_ref == (
+        "document-approval:v1:" + reviewed.json()["approval_fingerprint"]
+    )
 
     artifact = client.post(
         f"/civic/cases/{case_id}/document/artifact", headers=_auth_header(),
@@ -189,6 +200,59 @@ def test_web_completes_case_evidence_consent_document_review_and_artifact(web_st
     assert artifact.headers["Content-Type"].startswith("application/pdf")
     assert artifact.content.startswith(b"%PDF")
     assert artifact.headers["X-Artifact-SHA256"]
+
+    # An edit after approval invalidates the previous approval before any download.
+    changed = client.post(
+        f"/civic/cases/{case_id}/document/review", headers=_auth_header(),
+        json={"document_id": document_id, "body": "A materially changed version."},
+    )
+    assert changed.status_code == 200
+    stale_artifact = client.post(
+        f"/civic/cases/{case_id}/document/artifact", headers=_auth_header(),
+        json={"document_id": document_id, "document_format": "pdf"},
+    )
+    assert stale_artifact.status_code == 409
+    assert "changed after approval" in stale_artifact.json()["detail"].lower()
+
+    # A fresh review followed by a fresh explicit approval restores download access.
+    re_review = client.post(
+        f"/civic/cases/{case_id}/review", headers=_auth_header(),
+        json={"subject": "Unsafe road condition", "narrative": "A materially changed version."},
+    )
+    assert re_review.status_code == 200
+    re_approval = client.post(
+        f"/civic/cases/{case_id}/ready", headers=_auth_header(),
+        json={
+            "document_id": document_id,
+            "document_fingerprint": changed.json()["approval_fingerprint"],
+            "explicit_user_approval": True,
+        },
+    )
+    assert re_approval.status_code == 200
+    refreshed_artifact = client.post(
+        f"/civic/cases/{case_id}/document/artifact", headers=_auth_header(),
+        json={"document_id": document_id, "document_format": "pdf"},
+    )
+    assert refreshed_artifact.status_code == 200
+
+    evidence.save(EvidenceObject(
+        evidence_id="evidence-after-document-approval",
+        evidence_type="photo",
+        storage_ref="local://later-evidence",
+        sha256="b" * 64,
+        received_at="2026-12-31T00:00:00Z",
+        provenance=(EvidenceSource(source_id="later-capture", source_type="citizen"),),
+    ))
+    attached_later = client.post(
+        f"/civic/cases/{case_id}/evidence", headers=_auth_header(),
+        json={"evidence_id": "evidence-after-document-approval", "source_channel": "webapp"},
+    )
+    assert attached_later.status_code == 200
+    evidence_stale_artifact = client.post(
+        f"/civic/cases/{case_id}/document/artifact", headers=_auth_header(),
+        json={"document_id": document_id, "document_format": "pdf"},
+    )
+    assert evidence_stale_artifact.status_code == 409
 
     # The primary WebApp path must not create a durable artifact reference.
     assert artifacts.list_for_case(case_id) == []

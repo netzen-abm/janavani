@@ -84,13 +84,21 @@ class EventRequest(BaseModel):
     narrative: str | None = None
     source_ref: str | None = None
     notes: str | None = None
+    document_id: str | None = Field(default=None, min_length=1, max_length=200)
+    document_fingerprint: str | None = Field(
+        default=None, min_length=64, max_length=64, pattern=r"^[a-f0-9]{64}$"
+    )
+    explicit_user_approval: bool = False
 
 def event_result(case: CivicCase, event_type: str) -> dict[str, object]:
     return {"case_id": case.case_id, "status": case.status.value, "event": event_type}
 
-def serialize_draft(draft, *, case_id: str, submission: str) -> dict[str, object]:
+def serialize_draft(
+    draft, *, case_id: str, submission: str, approval_fingerprint: str,
+) -> dict[str, object]:
     return {
         "case_id": case_id, "document_id": draft.document_id,
+        "approval_fingerprint": approval_fingerprint,
         "document_type": draft.document_type, "date": draft.date,
         "subject": draft.subject, "body": draft.body,
         "to": {"name": draft.to.name, "address": draft.to.address, "email": draft.to.email, "role": draft.to.role},

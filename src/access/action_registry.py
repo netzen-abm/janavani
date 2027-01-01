@@ -48,7 +48,7 @@ ACTION_REGISTRY: tuple[ActionSpec, ...] = (
     ActionSpec("JNV-CIVIC-COMPLAINT", "case:add_evidence", ResourceType.CASE, MutationClass.UPDATE, True, False),
     ActionSpec("JNV-CIVIC-COMPLAINT", "case:add_document", ResourceType.CASE, MutationClass.UPDATE, True, False),
     ActionSpec("JNV-CIVIC-COMPLAINT", "case:start_review", ResourceType.CASE, MutationClass.UPDATE, True, False),
-    ActionSpec("JNV-CIVIC-COMPLAINT", "case:mark_ready", ResourceType.CASE, MutationClass.UPDATE, True, False),
+    ActionSpec("JNV-CIVIC-COMPLAINT", "case:mark_ready", ResourceType.CASE, MutationClass.UPDATE, True, False, False, True),
     ActionSpec("JNV-CIVIC-COMPLAINT", "case:begin_submission", ResourceType.CASE, MutationClass.UPDATE, True, False, True, True),
     ActionSpec("JNV-CIVIC-COMPLAINT", "case:queue_submission", ResourceType.CASE, MutationClass.UPDATE, True, False, True, True),
     ActionSpec("JNV-CIVIC-COMPLAINT", "case:submit", ResourceType.CASE, MutationClass.EXTERNAL_SIDE_EFFECT, True, False, True, True),

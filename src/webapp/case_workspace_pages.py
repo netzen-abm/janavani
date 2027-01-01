@@ -100,8 +100,7 @@ def approval(case_id: str, draft: dict):
             Textarea(rows="18", disabled=True)(draft.get("body", "")), cls="card"),
         Form(action=f"/cases/{case_id}/ready", method="post", cls="card")(
             Input(type="hidden", name="document_id", value=draft["document_id"]),
-            Input(type="hidden", name="subject", value=draft.get("subject", "")),
-            Input(type="hidden", name="narrative", value=draft.get("body", "")),
+            Input(type="hidden", name="document_fingerprint", value=draft["approval_fingerprint"]),
             Label(Input(type="checkbox", name="explicit_approval", value="yes", required=True),
                   " I have reviewed this document and approve generating a download."),
             Button("Approve document", type="submit", cls="button-primary"),

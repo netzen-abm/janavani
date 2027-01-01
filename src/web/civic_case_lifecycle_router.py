@@ -1,9 +1,13 @@
 """Review and approval lifecycle HTTP routes; external document submission is not a Janavani capability."""
 from __future__ import annotations
+import hmac
 from fastapi import APIRouter, Depends, HTTPException
 from src.identity.context import IdentityContext
 from src.identity.http_assertion import require_authenticated_identity
-from src.web.civic_case_dependencies import CAPABILITY, CIVIC_ACTION as _CIVIC_ACTION, CONSENT
+from src.capabilities.document_review import DOCUMENT_APPROVAL_REF_PREFIX
+from src.web.civic_case_dependencies import (
+    CAPABILITY, CIVIC_ACTION as _CIVIC_ACTION, CONSENT, DOCUMENT_REVIEW,
+)
 from src.web.civic_case_models import EventRequest, event_result
 
 router = APIRouter(tags=["Civic Cases"])
@@ -32,9 +36,32 @@ async def mark_ready(case_id: str, request: EventRequest, context: IdentityConte
         CONSENT.require_active_document_preparation_consent(
             case_id, identity=context
         )
+        if not request.explicit_user_approval:
+            raise HTTPException(
+                status_code=403,
+                detail="Explicit approval of this exact document is required.",
+            )
+        if not request.document_id or not request.document_fingerprint:
+            raise HTTPException(
+                status_code=422,
+                detail="A document ID and current approval fingerprint are required.",
+            )
+        draft = DOCUMENT_REVIEW.get_owned(request.document_id, identity=context)
+        if draft is None or draft.case_id != case_id:
+            raise LookupError("Document draft not found")
+        current_fingerprint = DOCUMENT_REVIEW.approval_fingerprint(
+            request.document_id, identity=context
+        )
+        if not hmac.compare_digest(current_fingerprint, request.document_fingerprint):
+            raise HTTPException(
+                status_code=409,
+                detail="The document changed after review. Review the current version before approving it.",
+            )
         result = _CIVIC_ACTION.approve(
             case_id, identity=context,
-            subject=request.subject, narrative=request.narrative,
+            source_ref=DOCUMENT_APPROVAL_REF_PREFIX + current_fingerprint,
+            explicit_user_approval=True,
+            subject=draft.subject, narrative=draft.body,
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
