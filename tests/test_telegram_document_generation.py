@@ -6,6 +6,17 @@ from conversation.state import get_state
 from conversation.constants import COMPLETED, WAITING_FOR_GENERATE
 from conversation.steps import consent as consent_step
 from conversation.steps import generate
+from src.capabilities.civic_case import CivicCaseCapability, CivicCaseCreateRequest
+from src.capabilities.consent import (
+    ConsentCapability,
+    PURPOSE_DOCUMENT_PREPARATION,
+    PURPOSE_SUBMISSION,
+)
+from src.core.civic_case import CaseEventType, CaseStatus, CaseType
+from src.identity.context import IdentityContext
+from src.identity.principal import IdentityMode, Principal
+from src.storage.repositories.civic_case import InMemoryCivicCaseRepository
+from src.storage.repositories.consent import InMemoryConsentRepository
 from src.capabilities.letter_drafting import LetterDraftRequest
 
 
@@ -165,42 +176,48 @@ def test_telegram_application_composition_registers_handlers_without_polling(mon
 
 
 def test_telegram_consent_is_document_preparation_only(monkeypatch):
-    """A YES authorises draft preparation, not review approval or external submission."""
+    """The live handler records a preparation grant and leaves the Case in draft."""
     user_id = 775503
+    principal_id = "test:telegram-consent"
     clear_session(user_id)
     set_ephemeral_issue(user_id, "The streetlight has been out for three nights.")
+
+    identity = IdentityContext(principal=Principal(
+        principal_id=principal_id,
+        identity_mode=IdentityMode.ANONYMOUS,
+        interface="telegram",
+        capabilities=frozenset({
+            "JNV-CIVIC-COMPLAINT",
+            "case:consent",
+            "case:write",
+        }),
+    ))
+    case_repository = InMemoryCivicCaseRepository()
+    case_capability = CivicCaseCapability(case_repository)
+    created = case_capability.create_shell(
+        CivicCaseCreateRequest(
+            case_type=CaseType.COMPLAINT,
+            subject="Streetlight outage",
+            narrative="",
+            related_office_id="office-verified",
+        ),
+        identity=identity,
+        source_channel="telegram",
+    )
+    case_id = created.case.case_id
+    consent_repository = InMemoryConsentRepository()
+    consent_capability = ConsentCapability(
+        repository=consent_repository,
+        case_capability=case_capability,
+    )
     session = get_session(user_id)
     session.update({
-        "case_id": "case-telegram-consent",
+        "case_id": case_id,
         "category": "Streetlight outage",
         "office": {"office_id": "office-verified"},
     })
-    identity = object()
-
-    class CaseCapability:
-        domain_status = "draft"
-        hydrated = None
-
-        def hydrate_transient_content(self, case_id, *, identity, subject, narrative):
-            self.hydrated = (case_id, identity, subject, narrative)
-
-    class ConsentCapability:
-        document_preparation = None
-
-        def record_document_preparation_consent(self, case_id, **kwargs):
-            self.document_preparation = (case_id, kwargs)
-
-        def record_submission_consent(self, *_args, **_kwargs):
-            raise AssertionError("Document preparation must never grant submission consent")
-
-    class AuthorityCapability:
-        def require_verified_destination(self, office_id):
-            assert office_id == "office-verified"
-
-    case_capability = CaseCapability()
-    consent_capability = ConsentCapability()
     dependencies = generate.TelegramGenerationDependencies(
-        case_repository=None,
+        case_repository=case_repository,
         case_capability=case_capability,
         consent_capability=consent_capability,
         letter_drafting_capability=None,
@@ -217,6 +234,11 @@ def test_telegram_consent_is_document_preparation_only(monkeypatch):
         generated.append((update, context))
 
     monkeypatch.setattr(consent_step, "handle_generate", record_generation)
+
+    class AuthorityCapability:
+        def require_verified_destination(self, office_id):
+            assert office_id == "office-verified"
+
     replies = []
 
     async def reply_text(text):
@@ -237,25 +259,35 @@ def test_telegram_consent_is_document_preparation_only(monkeypatch):
     try:
         asyncio.run(consent_step.handle_consent(update, context))
 
-        assert case_capability.hydrated == (
-            "case-telegram-consent",
-            identity,
-            "Streetlight outage",
-            "The streetlight has been out for three nights.",
+        # Preparation consent is persisted atomically with a Case audit event,
+        # but it must not change the Case lifecycle or authorise submission.
+        raw_case = case_repository.get(case_id, principal_id=principal_id)
+        owned_case = case_capability.get_owned(case_id, identity=identity)
+        grants = consent_repository.list_for_subject(principal_id)
+        assert raw_case is not None
+        assert raw_case.status is CaseStatus.DRAFT
+        assert raw_case.narrative == ""
+        assert owned_case is not None
+        assert owned_case.narrative == "The streetlight has been out for three nights."
+        assert owned_case.status is CaseStatus.DRAFT
+        assert len(grants) == 1
+        assert grants[0].purpose == PURPOSE_DOCUMENT_PREPARATION
+        assert grants[0].purpose != PURPOSE_SUBMISSION
+        assert grants[0].consent_id in owned_case.consent_refs
+        assert any(
+            event.event_type is CaseEventType.CONSENT_RECORDED
+            and event.notes == PURPOSE_DOCUMENT_PREPARATION
+            for event in owned_case.events
         )
-        assert consent_capability.document_preparation == (
-            "case-telegram-consent",
-            {
-                "scope": "citizen_review_and_download",
-                "identity": identity,
-                "action_id": "telegram-document-preparation:case-telegram-consent:99017",
-            },
+        assert not any(
+            event.event_type in {CaseEventType.REVIEW_STARTED, CaseEventType.APPROVED}
+            for event in owned_case.events
         )
-        assert case_capability.domain_status == "draft"
         assert get_state(user_id) == WAITING_FOR_GENERATE
         assert generated == [(update, context)]
         assert any("review and download only" in reply.lower() for reply in replies)
-        assert all("submission consent" not in reply.lower() for reply in replies)
+        assert all("nothing will be sent" in reply.lower() for reply in replies)
     finally:
+        case_capability.clear_transient_content(case_id, identity=identity)
         clear_ephemeral_issue(user_id)
         clear_session(user_id)
