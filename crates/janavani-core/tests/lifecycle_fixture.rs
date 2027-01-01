@@ -50,3 +50,36 @@ fn rust_lifecycle_matches_canonical_transition_fixture() {
 
     assert_eq!(actual, expected);
 }
+
+#[test]
+fn ready_case_can_return_to_review_and_reapprove_new_document_revision() {
+    let mut case = CivicCase::new(
+        "case-review-again",
+        CaseType::Complaint,
+        "Delayed public service",
+        "The requested service has not been delivered.",
+    );
+    case.consent_refs.push("consent-1".into());
+    case.start_review("event-1", "2026-08-24T00:00:00Z", None).unwrap();
+    case.mark_ready(
+        "event-2",
+        "2026-08-24T00:01:00Z",
+        None,
+        "document-approval:v1:synthetic-initial",
+    ).unwrap();
+
+    case.start_review("event-3", "2026-08-24T00:02:00Z", None).unwrap();
+    assert_eq!(case.status, CaseStatus::Review);
+    let approval = case.mark_ready(
+        "event-4",
+        "2026-08-24T00:03:00Z",
+        None,
+        "document-approval:v1:synthetic-revision-2",
+    ).unwrap();
+
+    assert_eq!(case.status, CaseStatus::Ready);
+    assert_eq!(
+        approval.source_ref.as_deref(),
+        Some("document-approval:v1:synthetic-revision-2"),
+    );
+}

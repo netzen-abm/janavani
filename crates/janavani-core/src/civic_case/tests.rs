@@ -28,24 +28,6 @@ mod tests {
     }
 
     #[test]
-    fn ready_case_can_return_to_review_and_reapprove_new_document_revision() {
-        let mut case = make_case();
-        case.start_review("event-3", "2026-08-24T00:02:00Z", None).unwrap();
-        assert_eq!(case.status, CaseStatus::Review);
-        let approval = case.mark_ready(
-            "event-4",
-            "2026-08-24T00:03:00Z",
-            None,
-            "document-approval:v1:synthetic-revision-2",
-        ).unwrap();
-        assert_eq!(case.status, CaseStatus::Ready);
-        assert_eq!(
-            approval.source_ref.as_deref(),
-            Some("document-approval:v1:synthetic-revision-2"),
-        );
-    }
-
-    #[test]
     fn json_domain_values_round_trip_without_narrowing() {
         let mut case = make_case();
         case.jurisdiction.insert("district".into(), json!({"name": "Pune", "rank": 3, "active": true}));
