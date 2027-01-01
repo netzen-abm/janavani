@@ -89,9 +89,15 @@ class EventRequest(BaseModel):
         default=None, min_length=64, max_length=64, pattern=r"^[a-f0-9]{64}$"
     )
     explicit_user_approval: bool = False
+    case_version: int | None = Field(default=None, ge=1)
 
 def event_result(case: CivicCase, event_type: str) -> dict[str, object]:
-    return {"case_id": case.case_id, "status": case.status.value, "event": event_type}
+    return {
+        "case_id": case.case_id,
+        "status": case.status.value,
+        "event": event_type,
+        "case_version": case.version,
+    }
 
 def serialize_draft(
     draft, *, case_id: str, submission: str, approval_fingerprint: str,

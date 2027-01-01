@@ -156,15 +156,14 @@ class CivicActionVerticalSlice:
     def start_review(self, case_id: str, *, identity: IdentityContext, subject: str | None = None, narrative: str | None = None):
         return self._documents.start_review(case_id, identity=identity, subject=subject, narrative=narrative)
 
-    def approve(
-        self, case_id: str, *, identity: IdentityContext, source_ref: str,
-        explicit_user_approval: bool = False,
-        subject: str | None = None, narrative: str | None = None,
-    ):
+    def approve(self, case_id: str, *, identity: IdentityContext, source_ref: str,
+                explicit_user_approval: bool = False, subject: str | None = None,
+                narrative: str | None = None, expected_case_version: int | None = None):
         return self._documents.approve(
             case_id, identity=identity, source_ref=source_ref,
             explicit_user_approval=explicit_user_approval,
             subject=subject, narrative=narrative,
+            expected_case_version=expected_case_version,
         )
 
     def generate_artifact(self, document_id: str, *, identity: IdentityContext, case_id=None,

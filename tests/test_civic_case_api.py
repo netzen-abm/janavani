@@ -120,6 +120,7 @@ def test_case_api_enforces_authenticated_ownership_and_preserves_delivery_truth(
         json={
             "document_id": document_id,
             "document_fingerprint": reviewed.json()["approval_fingerprint"],
+            "case_version": review.json()["case_version"],
             "explicit_user_approval": True,
         },
     )
@@ -288,3 +289,85 @@ def test_local_vault_scope_fails_closed_without_dedicated_secret(monkeypatch) ->
         headers=_auth_header("principal-vault-a"),
     )
     assert response.status_code == 503
+
+def test_document_approval_rejects_case_version_changed_after_review() -> None:
+    from src.core.civic_case import CaseEvent, CaseEventType
+
+    principal_id = "principal-stale-approval"
+    created = client.post(
+        "/civic/cases",
+        headers=_auth_header(principal_id),
+        json={
+            "case_type": "complaint",
+            "subject": "Delayed public service",
+            "narrative": "The requested service has not been delivered.",
+        },
+    )
+    assert created.status_code == 200, created.json()
+    case_id = created.json()["case_id"]
+    consent = client.post(
+        f"/civic/cases/{case_id}/explicit-consent",
+        headers=_auth_header(principal_id),
+        json={
+            "scope": "citizen_download_and_self_send",
+            "action_id": "stale-approval-preparation",
+            "explicit_confirmation": True,
+        },
+    )
+    assert consent.status_code == 200, consent.json()
+    draft = client.post(
+        f"/civic/cases/{case_id}/document/draft",
+        headers=_auth_header(principal_id),
+        json={
+            "template_id": "complaint.general",
+            "subject": "Delayed public service",
+            "issue": "The requested service has not been delivered.",
+            "recipient_name": "District Grievance Officer",
+            "recipient_address": "District Office",
+        },
+    )
+    assert draft.status_code == 200, draft.json()
+    reviewed = client.post(
+        f"/civic/cases/{case_id}/document/review",
+        headers=_auth_header(principal_id),
+        json={
+            "document_id": draft.json()["document_id"],
+            "subject": draft.json()["subject"],
+            "body": draft.json()["body"],
+        },
+    )
+    assert reviewed.status_code == 200, reviewed.json()
+    started = client.post(
+        f"/civic/cases/{case_id}/review",
+        headers=_auth_header(principal_id),
+        json={"subject": draft.json()["subject"], "narrative": draft.json()["body"]},
+    )
+    assert started.status_code == 200, started.json()
+
+    repository = _COMPOSITION.case_repository
+    current = repository.get(case_id, principal_id=principal_id)
+    assert current is not None
+    current.events.append(CaseEvent(
+        event_id="event-concurrent-case-change",
+        case_id=case_id,
+        event_type=CaseEventType.EDITED,
+        occurred_at="2027-01-01T00:00:00Z",
+        actor_id=principal_id,
+    ))
+    repository.save(current, principal_id=principal_id)
+
+    stale_approval = client.post(
+        f"/civic/cases/{case_id}/ready",
+        headers=_auth_header(principal_id),
+        json={
+            "document_id": draft.json()["document_id"],
+            "document_fingerprint": reviewed.json()["approval_fingerprint"],
+            "case_version": started.json()["case_version"],
+            "explicit_user_approval": True,
+        },
+    )
+    assert stale_approval.status_code == 409, stale_approval.json()
+    assert "case approval is stale" in stale_approval.json()["detail"].lower()
+    latest = repository.get(case_id, principal_id=principal_id)
+    assert latest is not None and latest.status.value == "review"
+

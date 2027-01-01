@@ -8,6 +8,10 @@ from typing import Protocol
 from src.core.civic_case import CivicCase
 
 
+class CivicCaseConcurrencyError(RuntimeError):
+    """Raised when a Case mutation is based on a stale repository version."""
+
+
 class CivicCaseRepository(Protocol):
     """Durable or local persistence contract for CivicCase."""
 
@@ -36,7 +40,7 @@ class InMemoryCivicCaseRepository:
         with self._lock:
             current = self._cases.get(case.case_id)
             if current is not None and case.version != current.version:
-                raise RuntimeError(
+                raise CivicCaseConcurrencyError(
                     f"Expected Case version {case.version}, found {current.version}"
                 )
             stored = deepcopy(case)

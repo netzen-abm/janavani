@@ -9,6 +9,7 @@ from src.web.civic_case_dependencies import (
     CAPABILITY, CIVIC_ACTION as _CIVIC_ACTION, CONSENT, DOCUMENT_REVIEW,
 )
 from src.web.civic_case_models import EventRequest, event_result
+from src.storage.repositories.civic_case import CivicCaseConcurrencyError
 
 router = APIRouter(tags=["Civic Cases"])
 
@@ -46,6 +47,11 @@ async def mark_ready(case_id: str, request: EventRequest, context: IdentityConte
                 status_code=422,
                 detail="A document ID and current approval fingerprint are required.",
             )
+        if request.case_version is None:
+            raise HTTPException(
+                status_code=422,
+                detail="The Case version from the review step is required for approval.",
+            )
         draft = DOCUMENT_REVIEW.get_owned(request.document_id, identity=context)
         if draft is None or draft.case_id != case_id:
             raise LookupError("Document draft not found")
@@ -62,9 +68,15 @@ async def mark_ready(case_id: str, request: EventRequest, context: IdentityConte
             source_ref=DOCUMENT_APPROVAL_REF_PREFIX + current_fingerprint,
             explicit_user_approval=True,
             subject=draft.subject, narrative=draft.body,
+            expected_case_version=request.case_version,
         )
     except LookupError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except CivicCaseConcurrencyError as exc:
+        raise HTTPException(
+            status_code=409,
+            detail="The Case changed during approval. Review the latest version and approve again.",
+        ) from exc
     except PermissionError as exc:
         message = str(exc)
         status = 409 if "approval" in message.lower() or "consent" in message.lower() else 403

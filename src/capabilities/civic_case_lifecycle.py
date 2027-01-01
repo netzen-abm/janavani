@@ -25,12 +25,15 @@ class CivicCaseLifecycleMixin:
         self, case_id: str, *, identity: IdentityContext, source_ref: str,
         explicit_user_approval: bool = False,
         subject: str | None = None, narrative: str | None = None,
+        expected_case_version: int | None = None,
         execution_context: CapabilityExecutionContext | None = None,
     ) -> CivicCaseResult:
         return self.transition(
             case_id, action="case:mark_ready", identity=identity,
             source_ref=source_ref, explicit_user_approval=explicit_user_approval,
-            subject=subject, narrative=narrative, execution_context=execution_context,
+            subject=subject, narrative=narrative,
+            expected_case_version=expected_case_version,
+            execution_context=execution_context,
         )
 
     def transition(
@@ -45,6 +48,7 @@ class CivicCaseLifecycleMixin:
         subject: str | None = None,
         narrative: str | None = None,
         explicit_user_approval: bool = False,
+        expected_case_version: int | None = None,
         execution_context: CapabilityExecutionContext | None = None,
     ) -> CivicCaseResult:
         transitions = {
@@ -85,6 +89,15 @@ class CivicCaseLifecycleMixin:
             case.narrative = narrative.strip()
         else:
             case = self._owned(case_id, identity)
+        if (
+            action == "case:mark_ready"
+            and expected_case_version is not None
+            and case.version != expected_case_version
+        ):
+            raise PermissionError(
+                "Case approval is stale because the Case changed after review. "
+                "Review the latest Case before approving."
+            )
         self._require(
             identity, capability, action, resource_id=case.case_id,
             high_risk=high_risk, explicit_user_approval=explicit_user_approval,

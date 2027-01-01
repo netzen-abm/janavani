@@ -101,6 +101,7 @@ def approval(case_id: str, draft: dict):
         Form(action=f"/cases/{case_id}/ready", method="post", cls="card")(
             Input(type="hidden", name="document_id", value=draft["document_id"]),
             Input(type="hidden", name="document_fingerprint", value=draft["approval_fingerprint"]),
+            Input(type="hidden", name="case_version", value=draft["case_version"]),
             Label(Input(type="checkbox", name="explicit_approval", value="yes", required=True),
                   " I have reviewed this document and approve generating a download."),
             Button("Approve document", type="submit", cls="button-primary"),

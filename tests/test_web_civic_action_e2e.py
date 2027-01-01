@@ -182,6 +182,7 @@ def test_web_completes_case_evidence_consent_document_review_and_artifact(web_st
         json={
             "document_id": document_id,
             "document_fingerprint": reviewed.json()["approval_fingerprint"],
+            "case_version": started.json()["case_version"],
             "explicit_user_approval": True,
         },
     )
@@ -226,6 +227,7 @@ def test_web_completes_case_evidence_consent_document_review_and_artifact(web_st
         json={
             "document_id": document_id,
             "document_fingerprint": changed.json()["approval_fingerprint"],
+            "case_version": re_review.json()["case_version"],
             "explicit_user_approval": True,
         },
     )

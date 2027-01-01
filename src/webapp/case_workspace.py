@@ -122,16 +122,15 @@ def register_case_workspace_routes(rt) -> None:
             draft = client.review_document(
                 case_id, document_id=document_id, subject=subject, body=body, reason=reason
             )
-            client.start_review(case_id, subject=subject, narrative=body)
+            draft["case_version"] = client.start_review(case_id, subject=subject, narrative=body)["case_version"]
             return approval(case_id, draft)
         except Exception:
             return notice("Review copy unavailable", "The temporary review copy may have expired or the service may have restarted. Your original local draft remains unchanged.", case_id=case_id)
 
     @rt("/cases/{case_id}/ready")
-    def post_case_ready(
-        case_id: str, request: Request, document_id: str = "",
-        document_fingerprint: str = "", explicit_approval: str = "",
-    ):
+    def post_case_ready(case_id: str, request: Request, document_id: str = "",
+                        document_fingerprint: str = "", case_version: int | None = None,
+                        explicit_approval: str = ""):
         client = client_for_request(request)
         if not _authenticated(client):
             return notice("Sign-in required", "Sign in again before approving this document.")
@@ -148,6 +147,7 @@ def register_case_workspace_routes(rt) -> None:
                 case_id,
                 document_id=document_id,
                 document_fingerprint=document_fingerprint,
+                case_version=case_version,
                 explicit_user_approval=True,
             )
             return download(case_id, document_id)

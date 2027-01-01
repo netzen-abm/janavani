@@ -130,11 +130,12 @@ class JanavaniWebAPIClient:
 
     def mark_ready(
         self, case_id: str, *, document_id: str, document_fingerprint: str,
-        explicit_user_approval: bool,
+        case_version: int | None, explicit_user_approval: bool,
     ) -> dict[str, Any]:
         return self._post_json(f"/civic/cases/{case_id}/ready", {
             "document_id": document_id,
             "document_fingerprint": document_fingerprint,
+            "case_version": case_version,
             "explicit_user_approval": explicit_user_approval,
         })
 

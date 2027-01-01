@@ -83,11 +83,13 @@ class CivicActionDocuments:
         self, case_id: str, *, identity: IdentityContext, source_ref: str,
         explicit_user_approval: bool = False,
         subject: str | None = None, narrative: str | None = None,
+        expected_case_version: int | None = None,
     ):
         return self._deps.case_capability.approve(
             case_id, identity=identity, source_ref=source_ref,
             explicit_user_approval=explicit_user_approval,
             subject=subject, narrative=narrative,
+            expected_case_version=expected_case_version,
         )
 
     def open_artifact(self, artifact_id: str, *, case_id: str, identity: IdentityContext):
