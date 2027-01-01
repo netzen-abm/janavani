@@ -26,7 +26,7 @@ def _draft_response(draft, *, identity: IdentityContext) -> dict[str, object]:
         case_id=draft.case_id,
         submission="not_submitted",
         approval_fingerprint=DOCUMENT_REVIEW.approval_fingerprint(
-            draft.document_id, identity=identity
+            draft.document_id, identity=identity, draft_snapshot=draft
         ),
     )
 
@@ -116,7 +116,8 @@ async def generate_document_artifact(case_id: str, request: ArtifactRequest, con
             None,
         )
         current_fingerprint = DOCUMENT_REVIEW.approval_fingerprint(
-            request.document_id, identity=context
+            request.document_id, identity=context,
+            draft_snapshot=draft, case_snapshot=case,
         )
         if (
             approval_event is None

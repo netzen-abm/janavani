@@ -65,3 +65,22 @@ def test_document_review_requires_capability():
 
     with pytest.raises(PermissionError):
         capability.edit(DocumentReviewRequest("doc-1", body="No permission"), identity=identity(review=False))
+
+def test_approval_fingerprint_targets_the_exact_captured_draft_snapshot():
+    cases, docs, _, original = setup()
+    capability = DocumentReviewCapability(
+        docs, case_capability=CivicCaseCapability(cases)
+    )
+    original_fingerprint = capability.approval_fingerprint(
+        "doc-1", identity=identity(), draft_snapshot=original
+    )
+
+    capability.edit(
+        DocumentReviewRequest("doc-1", body="A newer revision"),
+        identity=identity(),
+    )
+
+    assert capability.approval_fingerprint("doc-1", identity=identity()) != original_fingerprint
+    assert capability.approval_fingerprint(
+        "doc-1", identity=identity(), draft_snapshot=original
+    ) == original_fingerprint

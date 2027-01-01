@@ -56,7 +56,7 @@ async def mark_ready(case_id: str, request: EventRequest, context: IdentityConte
         if draft is None or draft.case_id != case_id:
             raise LookupError("Document draft not found")
         current_fingerprint = DOCUMENT_REVIEW.approval_fingerprint(
-            request.document_id, identity=context
+            request.document_id, identity=context, draft_snapshot=draft
         )
         if not hmac.compare_digest(current_fingerprint, request.document_fingerprint):
             raise HTTPException(

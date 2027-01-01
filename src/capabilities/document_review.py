@@ -50,13 +50,14 @@ class DocumentReviewCapability:
             return None
         return draft
 
-    def approval_fingerprint(self, document_id: str, *, identity: IdentityContext) -> str:
-        """Bind the reviewed document and current Case/evidence context to approval."""
-        draft = self.get_owned(document_id, identity=identity)
-        if draft is None:
-            raise LookupError("Document draft not found")
-        case = self._case_capability.get_owned(draft.case_id, identity=identity)
-        if case is None:
+    def approval_fingerprint(self, document_id: str, *, identity: IdentityContext,
+                             draft_snapshot=None, case_snapshot=None) -> str:
+        """Bind one exact draft and Case snapshot to citizen approval."""
+        draft = draft_snapshot or self.get_owned(document_id, identity=identity)
+        if draft is None or draft.document_id != document_id: raise LookupError("Document draft not found")
+        case = case_snapshot or self._case_capability.get_owned(draft.case_id, identity=identity)
+        if (case is None or case.case_id != draft.case_id or
+                case.created_by != identity.principal.principal_id or document_id not in case.document_refs):
             raise LookupError("Case not found")
         payload = {
             "schema": "janavani.document-approval.v1",
