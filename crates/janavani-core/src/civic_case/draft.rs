@@ -34,9 +34,9 @@ impl CivicCase {
         occurred_at: impl Into<String>,
         actor_id: Option<String>,
     ) -> Result<CaseEvent, DomainError> {
-        if self.status != CaseStatus::Draft {
+        if !matches!(self.status, CaseStatus::Draft | CaseStatus::Ready) {
             return Err(DomainError::InvalidOperation(
-                "Only a draft case can enter review",
+                "Only a draft or ready case can enter review",
             ));
         }
         self.ensure_content()?;
@@ -51,18 +51,26 @@ impl CivicCase {
         event_id: impl Into<String>,
         occurred_at: impl Into<String>,
         actor_id: Option<String>,
+        source_ref: impl Into<String>,
     ) -> Result<CaseEvent, DomainError> {
-        if !matches!(self.status, CaseStatus::Review | CaseStatus::Ready) {
-            return Err(DomainError::InvalidOperation("Cannot approve this case status"));
+        if self.status != CaseStatus::Review {
+            return Err(DomainError::InvalidOperation("Only a reviewed case can be approved"));
         }
         self.ensure_content()?;
         if self.consent_refs.is_empty() {
             return Err(DomainError::ConsentRequired);
         }
+        let source_ref = source_ref.into();
+        if source_ref.trim().is_empty() {
+            return Err(DomainError::InvalidOperation("An approved document reference is required"));
+        }
         let event_id = event_id.into();
         self.ensure_event_id_available(&event_id)?;
         self.status = CaseStatus::Ready;
-        self.status_event(event_id, occurred_at, CaseEventType::Approved, actor_id, None, None, None)
+        self.status_event(
+            event_id, occurred_at, CaseEventType::Approved, actor_id,
+            None, Some(source_ref), None,
+        )
     }
 
 }
