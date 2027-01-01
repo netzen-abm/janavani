@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 
 
 async def handle_consent(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    """Collect explicit consent before document generation/submission readiness."""
+    """Collect consent for document preparation; it never authorises submission."""
     user_id = update.effective_user.id
     text = update.message.text.strip().lower()
 
