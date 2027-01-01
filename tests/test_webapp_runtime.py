@@ -90,10 +90,10 @@ def test_case_workspace_completes_prepare_review_approval_and_download(monkeypat
 
         def start_review(self, case_id, *, subject, narrative):
             calls.append(("start_review", case_id, subject, narrative))
-            return {"status": "review"}
+            return {"status": "review", "case_version": 7}
 
-        def mark_ready(self, case_id, *, document_id, document_fingerprint, explicit_user_approval):
-            calls.append(("mark_ready", case_id, document_id, document_fingerprint, explicit_user_approval))
+        def mark_ready(self, case_id, *, document_id, document_fingerprint, case_version, explicit_user_approval):
+            calls.append(("mark_ready", case_id, document_id, document_fingerprint, case_version, explicit_user_approval))
             return {"status": "ready"}
 
         def generate_artifact(self, case_id, *, document_id, document_format):
@@ -151,12 +151,13 @@ def test_case_workspace_completes_prepare_review_approval_and_download(monkeypat
         data={
             "document_id": "doc-webapp-test",
             "document_fingerprint": "b" * 64,
+            "case_version": "7",
             "explicit_approval": "yes",
         },
     )
     assert ready.status_code == 200
     assert "Download PDF" in ready.text
-    assert ("mark_ready", "case-test", "doc-webapp-test", "b" * 64, True) in calls
+    assert ("mark_ready", "case-test", "doc-webapp-test", "b" * 64, 7, True) in calls
 
     artifact = client.post(
         "/cases/case-test/artifact",

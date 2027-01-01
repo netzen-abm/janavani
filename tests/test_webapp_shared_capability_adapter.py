@@ -63,7 +63,7 @@ def test_final_approval_sends_only_document_binding_and_explicit_confirmation(mo
             return None
 
         def json(self):
-            return {"status": "review"}
+            return {"status": "review", "case_version": 7}
 
     def fake_post(url, *, json, headers, timeout):
         calls.append({"url": url, "json": json, "headers": headers, "timeout": timeout})
@@ -77,7 +77,7 @@ def test_final_approval_sends_only_document_binding_and_explicit_confirmation(mo
     client.start_review("case-123", subject="Water outage", narrative="Supply stopped.")
     client.mark_ready(
         "case-123", document_id="doc-123",
-        document_fingerprint="a" * 64, explicit_user_approval=True,
+        document_fingerprint="a" * 64, case_version=7, explicit_user_approval=True,
     )
 
     assert calls[0]["json"] == {
@@ -86,6 +86,7 @@ def test_final_approval_sends_only_document_binding_and_explicit_confirmation(mo
     assert calls[1]["json"] == {
         "document_id": "doc-123",
         "document_fingerprint": "a" * 64,
+        "case_version": 7,
         "explicit_user_approval": True,
     }
     assert all(
