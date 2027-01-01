@@ -76,11 +76,23 @@ def test_case_api_enforces_authenticated_ownership_and_preserves_delivery_truth(
         },
     )
     assert consent.status_code == 200, consent.json()
-    draft = client.get(
+    # With no verified authority record selected, the citizen explicitly enters
+    # the recipient. The backend labels it unverified rather than inventing one.
+    draft = client.post(
         f"/civic/cases/{case_id}/document/draft",
         headers=_auth_header(),
+        json={
+            "template_id": "complaint.general",
+            "subject": "Delayed public service",
+            "issue": "The requested service has not been delivered.",
+            "jurisdiction": "Bengaluru Urban",
+            "recipient_name": "District Grievance Officer",
+            "recipient_address": "District Office, Bengaluru Urban",
+        },
     )
     assert draft.status_code == 200, draft.json()
+    assert draft.json()["to"]["name"] == "District Grievance Officer"
+    assert "verify before sending" in (draft.json()["to"]["role"] or "").lower()
     document_id = draft.json()["document_id"]
     reviewed = client.post(
         f"/civic/cases/{case_id}/document/review",
