@@ -76,9 +76,41 @@ def test_case_api_enforces_authenticated_ownership_and_preserves_delivery_truth(
         },
     )
     assert consent.status_code == 200, consent.json()
-    review = client.post(f"/civic/cases/{case_id}/review", headers=_auth_header(), json={"subject": "Delayed public service", "narrative": "The requested service has not been delivered."})
+    draft = client.get(
+        f"/civic/cases/{case_id}/document/draft",
+        headers=_auth_header(),
+    )
+    assert draft.status_code == 200, draft.json()
+    document_id = draft.json()["document_id"]
+    reviewed = client.post(
+        f"/civic/cases/{case_id}/document/review",
+        headers=_auth_header(),
+        json={
+            "document_id": document_id,
+            "subject": draft.json()["subject"],
+            "body": draft.json()["body"],
+            "reason": "Citizen reviewed the generated document",
+        },
+    )
+    assert reviewed.status_code == 200, reviewed.json()
+    review = client.post(
+        f"/civic/cases/{case_id}/review",
+        headers=_auth_header(),
+        json={
+            "subject": "Delayed public service",
+            "narrative": "The requested service has not been delivered.",
+        },
+    )
     assert review.status_code == 200, review.json()
-    ready = client.post(f"/civic/cases/{case_id}/ready", headers=_auth_header(), json={})
+    ready = client.post(
+        f"/civic/cases/{case_id}/ready",
+        headers=_auth_header(),
+        json={
+            "document_id": document_id,
+            "document_fingerprint": reviewed.json()["approval_fingerprint"],
+            "explicit_user_approval": True,
+        },
+    )
     assert ready.status_code == 200 and ready.json()["status"] == "ready"
     submitting = client.post(f"/civic/cases/{case_id}/submitting", headers=_auth_header(), json={})
     assert submitting.status_code == 409
@@ -97,7 +129,16 @@ def test_case_api_enforces_authenticated_ownership_and_preserves_delivery_truth(
     assert body["related_official_id"] == "official-1"
     assert body["related_representative_id"] == "rep-1"
     assert body["claims"][0]["claim_id"] == "claim-1"
-    assert len(body["events"]) == 4
+    assert [event["event_type"] for event in body["events"]] == [
+        "created",
+        "consent_recorded",
+        "document_added",
+        "review_started",
+        "approved",
+    ]
+    assert body["events"][-1]["source_ref"] == (
+        "document-approval:v1:" + reviewed.json()["approval_fingerprint"]
+    )
 
 
 
