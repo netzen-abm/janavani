@@ -227,7 +227,9 @@ def test_production_startup_retries_database_and_keeps_ingress_unready(monkeypat
         encryption_keys=("x" * 32,),
     )
 
-    async def idle_worker(*_args):
+    async def idle_worker(*_args, on_inbox_available=None):
+        if on_inbox_available is not None:
+            on_inbox_available()
         await asyncio.Future()
 
     monkeypatch.setattr(webhook_module, "load_telegram_webhook_settings", lambda: settings)
@@ -284,13 +286,17 @@ def test_inbox_worker_supervisor_restarts_after_unexpected_exit(monkeypatch, cap
 
     attempts = 0
     second_worker_started = asyncio.Event()
+    allow_second_worker_ready = asyncio.Event()
 
-    async def worker(_application, _inbox):
+    async def worker(_application, _inbox, *, on_inbox_available=None):
         nonlocal attempts
         attempts += 1
         if attempts == 1:
             raise OSError("synthetic database outage with sensitive details")
         second_worker_started.set()
+        await allow_second_worker_ready.wait()
+        if on_inbox_available is not None:
+            on_inbox_available()
         await asyncio.Future()
 
     monkeypatch.setattr(lifecycle_module, "run_inbox_worker", worker)
@@ -304,11 +310,14 @@ def test_inbox_worker_supervisor_restarts_after_unexpected_exit(monkeypatch, cap
         )
         await asyncio.wait_for(second_worker_started.wait(), timeout=2)
 
+        assert attempts == 2
+        assert app.state.runtime_ready is False
+        allow_second_worker_ready.set()
+
         deadline = asyncio.get_running_loop().time() + 1
         while not app.state.runtime_ready and asyncio.get_running_loop().time() < deadline:
             await asyncio.sleep(0)
 
-        assert attempts == 2
         assert app.state.runtime_ready is True
 
         supervisor.cancel()
