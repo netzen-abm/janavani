@@ -1,8 +1,10 @@
 """Shared user review/edit capability for generated document drafts."""
 from __future__ import annotations
 
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
+from hashlib import sha256
 from uuid import uuid4
 
 from src.access.authorization import AuthorizationDecision, AuthorizationRequest, authorize
@@ -14,6 +16,7 @@ from src.identity.context import IdentityContext
 from src.storage.repositories.document_review import DocumentReviewRepository
 
 CAPABILITY_ID = "document:review"
+DOCUMENT_APPROVAL_REF_PREFIX = "document-approval:v1:"
 
 
 @dataclass(frozen=True)
@@ -47,6 +50,26 @@ class DocumentReviewCapability:
             return None
         return draft
 
+    def approval_fingerprint(self, document_id: str, *, identity: IdentityContext,
+                             draft_snapshot=None, case_snapshot=None) -> str:
+        """Bind one exact draft and Case snapshot to citizen approval."""
+        draft = draft_snapshot or self.get_owned(document_id, identity=identity)
+        if draft is None or draft.document_id != document_id: raise LookupError("Document draft not found")
+        case = case_snapshot or self._case_capability.get_owned(draft.case_id, identity=identity)
+        if (case is None or case.case_id != draft.case_id or
+                case.created_by != identity.principal.principal_id or document_id not in case.document_refs):
+            raise LookupError("Case not found")
+        payload = {
+            "schema": "janavani.document-approval.v1",
+            "draft": asdict(draft),
+            "case": [case.case_id, case.case_type.value, case.jurisdiction, case.claims,
+                     case.related_organisation_id, case.related_office_id,
+                     case.related_official_id, case.related_representative_id,
+                     sorted(case.evidence_refs)],
+        }
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+        return sha256(encoded.encode("utf-8")).hexdigest()
+
     def save_draft(
         self,
         draft: DocumentDraft,
@@ -73,6 +96,16 @@ class DocumentReviewCapability:
             )
         self._repository.save(draft)
         return draft
+
+    def discard_owned(
+        self, document_id: str, *, identity: IdentityContext
+    ) -> bool:
+        """Delete the authenticated owner's temporary server-side review copy."""
+        draft = self.get_owned(document_id, identity=identity)
+        if draft is None:
+            return False
+        self._repository.delete(document_id)
+        return True
 
     def edit(
         self,
@@ -110,6 +143,8 @@ class DocumentReviewCapability:
             cc=draft.cc,
             sender=draft.sender,
             legal_ground=draft.legal_ground,
+            template_id=draft.template_id,
+            template_version=draft.template_version,
         )
         revision = DocumentRevision(
             revision_id=f"rev-{uuid4().hex}",

@@ -1,11 +1,15 @@
 """Canonical, provider- and surface-neutral accountability feedback capability."""
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 from uuid import uuid4
 
 from src.core.accountability_feedback import AccountabilityFeedback, AccountabilityFeedbackRepository
 from src.utils.feedback_validators import ContentSanitizationEngine
+
+_OFFICE_ID_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/-]{0,79}")
+_CHANNEL_PATTERN = re.compile(r"[a-z0-9_-]{1,32}")
 
 
 class AccountabilityFeedbackCapability:
@@ -25,8 +29,8 @@ class AccountabilityFeedbackCapability:
         source_channel: str | None = None,
     ) -> AccountabilityFeedback:
         office = str(office_id).strip()
-        if not office:
-            raise ValueError("office_id is required")
+        if not _OFFICE_ID_PATTERN.fullmatch(office):
+            raise ValueError("office_id must be a format-valid office identifier")
         try:
             rating_value = int(rating)
         except (TypeError, ValueError) as exc:
@@ -37,6 +41,10 @@ class AccountabilityFeedbackCapability:
         department = str(department_name).strip() if department_name is not None else None
         if department == "":
             department = None
+        channel = str(source_channel).strip().lower() if source_channel is not None else None
+        if channel is not None and not _CHANNEL_PATTERN.fullmatch(channel):
+            raise ValueError("source_channel must be a short channel identifier")
+
         narrative = ContentSanitizationEngine.sanitize_commentary(str(issue))
         if not narrative:
             raise ValueError("Feedback issue is required")
@@ -51,7 +59,7 @@ class AccountabilityFeedbackCapability:
             submitted_at=datetime.now(timezone.utc).isoformat(),
             department_name=department,
             actor_ref=actor_ref,
-            source_channel=source_channel,
+            source_channel=channel,
         )
         return self._repository.save(feedback)
 

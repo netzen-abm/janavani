@@ -27,7 +27,10 @@ def make_case() -> CivicCase:
         consent_refs=["consent-1"],
     )
     case.start_review(event_id="event-1", occurred_at="2026-08-24T00:00:00Z")
-    case.mark_ready(event_id="event-2", occurred_at="2026-08-24T00:01:00Z")
+    case.mark_ready(
+        event_id="event-2", occurred_at="2026-08-24T00:01:00Z",
+        source_ref="document-approval:v1:" + "a" * 64,
+    )
     return case
 
 
@@ -50,7 +53,10 @@ def test_review_and_consent_gate() -> None:
     case = CivicCase("case-1", CaseType.COMPLAINT, "Subject", "Narrative")
     case.start_review(event_id="event-1", occurred_at="2026-08-24T00:00:00Z")
     with pytest.raises(PermissionError):
-        case.mark_ready(event_id="event-2", occurred_at="2026-08-24T00:01:00Z")
+        case.mark_ready(
+            event_id="event-2", occurred_at="2026-08-24T00:01:00Z",
+            source_ref="document-approval:v1:" + "a" * 64,
+        )
 
 
 def test_submission_is_not_acknowledgement() -> None:

@@ -1,3 +1,7 @@
+ARCHIVED — 31 December 2026
+
+Historical architecture sketch retained for traceability. It contains superseded Web-MVP, microservice and transient-storage assumptions. Do not use it as a runtime or deployment specification. Current authority: docs/DOCUMENTATION_INDEX.md, docs/SOURCE_OF_TRUTH.md, docs/ARCHITECTURE.md and docs/architecture/PROJECT_STRUCTURE.md.
+
 ========================================================================================
                  JANAVANI DECOUPLED AGENTIC AI SYSTEM ARCHITECTURE
 ========================================================================================

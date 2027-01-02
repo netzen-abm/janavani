@@ -76,3 +76,14 @@ Dedicated negative/positive tests were added for each boundary. This is selectiv
 ## WebApp naming convergence — 2026-09-22
 
 `src/webapp/` is now the canonical first-class WebApp package. Active test, dependency-installation and Docker startup references have been migrated from `src/web_mvp/` to `src/webapp/`. The old package remains pending final archive/delete only after a complete repository-wide reference sweep. Historical audit language that described `web_mvp` as retained because of its active test dependency is now stale and must be treated as historical evidence, not current ownership.
+
+
+## Current correction — 2026-12-31
+
+This document records the September 2026 state and is intentionally not rewritten. Its original `src/web_mvp/` retention decision was accurate at that time. The current convergence candidate was later rescanned: no active file or runtime consumer remains under `src/web_mvp/`.
+
+The two remaining files were copied to `archive/legacy/web_mvp/` with a dated manifest before removal. Current ownership is `src/web/` (canonical API and HTTP adapters), `src/dynamic_web/` (public pathway experience), and `src/webapp/` (authenticated citizen workspace). `src/web_dioxus/` remains a separate Rust/Dioxus client track and is not declared as a Render production service in the candidate deployment manifest.
+
+Five zero-byte test placeholders were archived in `archive/legacy/empty-test-placeholders/README.md` and removed from active test discovery. Three other empty files remain intentionally pending role-based review: `database/complaints.jsonl`, `src/conversation/steps/__init__.py` and `tests/__init__.py`.
+
+These changes were made on the existing `feat/canonical-civic-action-vertical-slice` branch; no dated September finding above has been rewritten.

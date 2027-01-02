@@ -7,7 +7,7 @@ from src.capabilities.external_channel import ExternalChannelCapability, Externa
 from src.capabilities.follow_up import FollowUpAction, FollowUpContext, FollowUpStatus
 from src.capabilities.submission import SubmissionCapability, SubmissionReceipt, SubmissionRequest
 from src.core.authority import AuthorityContact, AuthorityRecord
-from src.core.consent import Consent, ConsentGrantType, ConsentStatus
+from src.capabilities.consent import ConsentCapability
 from src.core.civic_case import CaseType
 from src.core.delivery_channel import ExternalChannel
 from src.core.evidence import EvidenceSource
@@ -40,7 +40,7 @@ def identity() -> IdentityContext:
             capabilities=frozenset({
                 "JNV-CIVIC-COMPLAINT", "case:write", "case:review",
                 "case:evidence", "evidence:register", "evidence:read",
-                "document:review", "case:submit",
+                "document:review", "case:submit", "case:consent",
             }),
         )
     )
@@ -113,17 +113,12 @@ def test_complete_civic_action_path_uses_shared_boundaries():
     ), identity=actor)
     slice_.attach_evidence(case.case_id, evidence.evidence_id, identity=actor)
 
-    consent = Consent(
-        consent_id="consent-1",
-        subject_id="citizen-1",
-        purpose="case_submission",
-        scope=("office:office-1",),
-        grant_type=ConsentGrantType.EXPLICIT,
-        status=ConsentStatus.GRANTED,
-        created_at="2026-09-09T10:01:00Z",
+    ConsentCapability(
+        repository=consents, case_capability=slice_._deps.case_capability
+    ).record_submission_consent(
+        case.case_id, scope="office:office-1", identity=actor,
+        action_id="vertical-slice-complete-consent",
     )
-    consents.save(consent)
-    slice_.add_consent(case.case_id, consent.consent_id, identity=actor)
 
     prepared = slice_.prepare_document(case.case_id, identity=actor, document_id="doc-1")
     edited = slice_.review_document(
@@ -135,7 +130,11 @@ def test_complete_civic_action_path_uses_shared_boundaries():
 
     review_result = slice_.start_review(case.case_id, identity=actor)
     assert review_result.case.status.value == "review"
-    ready = slice_.approve(case.case_id, identity=actor)
+    ready = slice_.approve(
+        case.case_id, identity=actor,
+        source_ref="document-approval:v1:" + "a" * 64,
+        explicit_user_approval=True,
+    )
     assert ready.case.status.value == "ready"
 
     result = slice_.submit(
@@ -159,15 +158,18 @@ def test_complete_civic_action_path_uses_shared_boundaries():
 def test_vertical_slice_cannot_submit_without_explicit_approval():
     slice_, _, consents, _, case = build_slice()
     actor = identity()
-    consents.save(Consent(
-        consent_id="consent-1", subject_id="citizen-1", purpose="case_submission",
-        scope=("office:office-1",), grant_type=ConsentGrantType.EXPLICIT,
-        status=ConsentStatus.GRANTED, created_at="2026-09-09T10:00:00Z",
-    ))
-    slice_.add_consent(case.case_id, "consent-1", identity=actor)
+    ConsentCapability(
+        repository=consents, case_capability=slice_._deps.case_capability
+    ).record_submission_consent(
+        case.case_id, scope="office:office-1", identity=actor,
+        action_id="vertical-slice-approval-consent",
+    )
     slice_.prepare_document(case.case_id, identity=actor, document_id="doc-1")
     slice_.start_review(case.case_id, identity=actor)
-    slice_.approve(case.case_id, identity=actor)
+    slice_.approve(
+        case.case_id, identity=actor, source_ref="document-approval:v1:" + "a" * 64,
+        explicit_user_approval=True,
+    )
 
     import pytest
     with pytest.raises(PermissionError):
@@ -226,15 +228,19 @@ def test_vertical_slice_rejects_submission_for_different_principal():
     other = IdentityContext(principal=Principal(
         principal_id="citizen-2", interface="test", capabilities=owner.principal.capabilities
     ))
-    consents.save(Consent(
-        consent_id="consent-owner", subject_id="citizen-1", purpose="case_submission",
-        scope=("office:office-1",), grant_type=ConsentGrantType.EXPLICIT,
-        status=ConsentStatus.GRANTED, created_at="2026-09-09T10:00:00Z",
-    ))
-    slice_.add_consent(case.case_id, "consent-owner", identity=owner)
+    ConsentCapability(
+        repository=consents, case_capability=slice_._deps.case_capability
+    ).record_submission_consent(
+        case.case_id, scope="office:office-1", identity=owner,
+        action_id="vertical-slice-owner-consent",
+    )
     slice_.prepare_document(case.case_id, identity=owner, document_id="doc-owner")
     slice_.start_review(case.case_id, identity=owner)
-    slice_.approve(case.case_id, identity=owner)
+    slice_.approve(
+        case.case_id, identity=owner,
+        source_ref="document-approval:v1:" + "a" * 64,
+        explicit_user_approval=True,
+    )
 
     with pytest.raises(LookupError):
         slice_.submit(
@@ -248,15 +254,18 @@ def test_vertical_slice_rejects_forged_execution_context():
     from src.core.execution import CapabilityExecutionContext
     slice_, _, consents, _, case = build_slice()
     actor = identity()
-    consents.save(Consent(
-        consent_id="consent-context", subject_id="citizen-1", purpose="case_submission",
-        scope=("office:office-1",), grant_type=ConsentGrantType.EXPLICIT,
-        status=ConsentStatus.GRANTED, created_at="2026-09-09T10:00:00Z",
-    ))
-    slice_.add_consent(case.case_id, "consent-context", identity=actor)
+    ConsentCapability(
+        repository=consents, case_capability=slice_._deps.case_capability
+    ).record_submission_consent(
+        case.case_id, scope="office:office-1", identity=actor,
+        action_id="vertical-slice-context-consent",
+    )
     slice_.prepare_document(case.case_id, identity=actor, document_id="doc-context")
     slice_.start_review(case.case_id, identity=actor)
-    slice_.approve(case.case_id, identity=actor)
+    slice_.approve(
+        case.case_id, identity=actor, source_ref="document-approval:v1:" + "a" * 64,
+        explicit_user_approval=True,
+    )
     forged = CapabilityExecutionContext.for_capability(
         actor, capability_id="wrong:capability", action="case:submit", surface="test",
         resource_id=case.case_id, side_effect_class="external_side_effect", idempotency_key="forged-key",

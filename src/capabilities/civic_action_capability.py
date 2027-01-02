@@ -63,6 +63,7 @@ class CivicActionCapability:
         identity,
         document_id: str | None = None,
         date: str | None = None,
+        recipient: DocumentParty | None = None,
     ) -> CivicActionBuildResult:
         """Build a document only from an owned Case and verified authority destination."""
         case = self._case_capability.get_owned(case_id, identity=identity)
@@ -79,12 +80,23 @@ class CivicActionCapability:
                 raise ValueError("Case references missing evidence: " + ", ".join(missing))
 
         authority_id = str(case.related_office_id or "")
-        authority = self._authority_capability.get(authority_id)
-        if authority is None:
-            raise ValueError("Case has no resolvable authority destination")
-        if not authority.verified:
-            raise ValueError("Authority destination is not verified")
-        destination = self._authority_capability.require_verified_destination(authority_id)
+        cc_contacts = ()
+        if recipient is not None:
+            if not recipient.name.strip() or not recipient.address.strip():
+                raise ValueError("A citizen-supplied recipient requires a name and postal address")
+            destination = DocumentParty(
+                name=recipient.name.strip(), address=recipient.address.strip(),
+                email=recipient.email, role="Entered by citizen; verify before sending",
+            )
+            authority_id = authority_id or "citizen-supplied"
+        else:
+            authority = self._authority_capability.get(authority_id)
+            if authority is None:
+                raise ValueError("Case has no resolvable authority destination; enter a recipient or select a verified authority")
+            if not authority.verified:
+                raise ValueError("Authority destination is not verified")
+            destination = self._authority_capability.require_verified_destination(authority_id)
+            cc_contacts = authority.cc_contacts
 
         draft = DocumentDraft(
             document_id=document_id or f"doc-{uuid4().hex}",
@@ -112,7 +124,7 @@ class CivicActionCapability:
                     email=contact.email,
                     role=contact.role,
                 )
-                for contact in authority.cc_contacts
+                for contact in cc_contacts
             ),
         )
         return CivicActionBuildResult(case=case, authority_id=authority_id, draft=draft)

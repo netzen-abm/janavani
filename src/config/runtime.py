@@ -28,8 +28,11 @@ def validate_runtime_configuration(
         "JANAVANI_CASE_REPOSITORY_PROVIDER": "postgres",
         "JANAVANI_ARTIFACT_REPOSITORY_PROVIDER": "postgres",
         "JANAVANI_EVIDENCE_REPOSITORY_PROVIDER": "postgres",
+        "JANAVANI_AUTHORITY_REPOSITORY_PROVIDER": "postgres",
+        "JANAVANI_CONSENT_REPOSITORY_PROVIDER": "postgres",
         "JANAVANI_ARTIFACT_BLOB_PROVIDER": "s3",
         "JANAVANI_EXTERNAL_IDENTITY_LINKS_REPOSITORY_PROVIDER": "postgres",
+        "JANAVANI_ACCOUNTABILITY_FEEDBACK_REPOSITORY_PROVIDER": "postgres",
     }
     mismatches = [
         f"{name}={values.get(name)!r} (expected {expected!r})"
@@ -53,4 +56,10 @@ def validate_runtime_configuration(
     if not values.get("JANAVANI_ARTIFACT_S3_BUCKET"):
         raise RuntimeConfigurationError(
             "Production artifact storage requires JANAVANI_ARTIFACT_S3_BUCKET"
+        )
+
+
+    if not values.get("JANAVANI_ACCOUNTABILITY_FEEDBACK_DSN"):
+        raise RuntimeConfigurationError(
+            "Production accountability feedback requires JANAVANI_ACCOUNTABILITY_FEEDBACK_DSN"
         )

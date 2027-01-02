@@ -7,7 +7,10 @@ mod tests {
         let mut case = CivicCase::new("case-1", CaseType::Complaint, "Delayed public service", "The requested service has not been delivered.");
         case.consent_refs.push("consent-1".into());
         case.start_review("event-1", "2026-08-24T00:00:00Z", None).unwrap();
-        case.mark_ready("event-2", "2026-08-24T00:01:00Z", None).unwrap();
+        case.mark_ready(
+            "event-2", "2026-08-24T00:01:00Z", None,
+            "document-approval:v1:synthetic-initial".to_owned(),
+        ).unwrap();
         case
     }
 
@@ -102,7 +105,13 @@ mod tests {
     fn consent_gate_is_enforced() {
         let mut case = CivicCase::new("case-1", CaseType::Complaint, "Subject", "Narrative");
         case.start_review("event-1", "2026-08-24T00:00:00Z", None).unwrap();
-        assert_eq!(case.mark_ready("event-2", "2026-08-24T00:01:00Z", None), Err(DomainError::ConsentRequired));
+        assert_eq!(
+            case.mark_ready(
+                "event-2", "2026-08-24T00:01:00Z", None,
+                "document-approval:v1:synthetic-initial",
+            ),
+            Err(DomainError::ConsentRequired),
+        );
     }
 
     #[test]
@@ -128,6 +137,7 @@ mod tests {
     fn canonical_lifecycle_and_delivery_boundary_remain_intact() {
         use CaseStatus::*;
         assert!(Draft.can_transition(Review));
+        assert!(Ready.can_transition(Review));
         assert!(Acknowledged.can_transition(InProgress));
         assert!(Closed.can_transition(Archived));
         assert!(!Submitted.confirmed_delivery());

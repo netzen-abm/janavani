@@ -1,9 +1,4 @@
-"""Shared Case composition for independent access surfaces.
-
-WebApp and Telegram are adapters over the same provider-neutral Case,
-Evidence, Authority and Consent capabilities. This module contains no
-surface-specific behavior and does not make one surface depend on another.
-"""
+"""Compose the shared Case capability graph for independent access surfaces."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -20,11 +15,12 @@ from src.capabilities.submission_contract import SubmissionTransport
 from src.platform.composition_capabilities import create_civic_action_vertical_slice
 from src.storage.artifact_blob_factory import create_artifact_blob_store
 from src.storage.repositories.case_content import InMemoryCaseContentRepository
-from src.storage.repositories.artifact_provider import create_document_artifact_repository
 from src.platform.composition import (
     create_authority_repository,
     create_case_repository,
+    create_consent_case_atomic_repository,
     create_consent_repository,
+    create_document_artifact_repository_for_platform,
     create_evidence_repository,
     create_identity_link_repository,
     create_provider_composition,
@@ -38,18 +34,7 @@ from src.platform.composition_capabilities import (
     create_document_review_repository_for_platform,
 )
 
-_PROVIDER_RUNTIME_GRAPHS: dict[int, tuple[object, dict[str, object]]] = {}
-
-
-def _provider_runtime_graph(provider_composition: object) -> dict[str, object]:
-    """Return one repository graph per provider composition identity."""
-    key = id(provider_composition)
-    cached = _PROVIDER_RUNTIME_GRAPHS.get(key)
-    if cached is not None and cached[0] is provider_composition:
-        return cached[1]
-    graph: dict[str, object] = {}
-    _PROVIDER_RUNTIME_GRAPHS[key] = (provider_composition, graph)
-    return graph
+from src.platform.surface_repository_graph import get_or_create as _get_or_create, provider_runtime_graph as _provider_runtime_graph
 
 class FailClosedSubmissionTransport(SubmissionTransport):
     """Shared default transport that prevents unconfigured external delivery."""
@@ -92,35 +77,37 @@ def create_surface_case_composition(
     blob_store=None,
     case_content_repository=None,
 ) -> SurfaceCaseComposition:
-    """Compose one provider graph for an access surface.
-
-    A single ProviderComposition is resolved first and all omitted repositories
-    are derived from that same provider graph. Explicit repository injection is
-    retained for deterministic tests and deployments with pre-built providers.
-    """
+    """Compose a provider-consistent Case graph for one access surface."""
     provider_composition = provider_composition or create_provider_composition()
     runtime_graph = _provider_runtime_graph(provider_composition)
-    case_repository = case_repository or runtime_graph.setdefault(
-        "civic_case", create_case_repository(provider_composition=provider_composition)
+    case_repository = case_repository or _get_or_create(
+        runtime_graph, "civic_case",
+        lambda: create_case_repository(provider_composition=provider_composition),
     )
-    authority_repository = authority_repository or runtime_graph.setdefault(
-        "authority", create_authority_repository(provider_composition=provider_composition)
+    authority_repository = authority_repository or _get_or_create(
+        runtime_graph, "authority",
+        lambda: create_authority_repository(provider_composition=provider_composition),
     )
-    evidence_repository = evidence_repository or runtime_graph.setdefault(
-        "evidence", create_evidence_repository(provider_composition=provider_composition)
+    evidence_repository = evidence_repository or _get_or_create(
+        runtime_graph, "evidence",
+        lambda: create_evidence_repository(provider_composition=provider_composition),
     )
-    consent_repository = consent_repository or runtime_graph.setdefault(
-        "consent", create_consent_repository(provider_composition=provider_composition)
+    consent_repository = consent_repository or _get_or_create(
+        runtime_graph, "consent",
+        lambda: create_consent_repository(provider_composition=provider_composition),
     )
-    artifact_repository = artifact_repository or runtime_graph.setdefault(
-        "document_artifacts", create_document_artifact_repository()
+    artifact_repository = artifact_repository or _get_or_create(
+        runtime_graph, "document_artifacts",
+        lambda: create_document_artifact_repository_for_platform(
+            provider_composition=provider_composition
+        ),
     )
-    blob_store = blob_store or runtime_graph.setdefault(
-        "artifact_blob", create_artifact_blob_store()
+    blob_store = blob_store or _get_or_create(
+        runtime_graph, "artifact_blob", create_artifact_blob_store
     )
-    identity_link_repository = identity_link_repository or runtime_graph.setdefault(
-        "external_identity_links",
-        create_identity_link_repository(provider_composition=provider_composition),
+    identity_link_repository = identity_link_repository or _get_or_create(
+        runtime_graph, "external_identity_links",
+        lambda: create_identity_link_repository(provider_composition=provider_composition),
     )
 
     # Citizen-authored content is surface-local by design; durable Case state is shared,
@@ -134,12 +121,21 @@ def create_surface_case_composition(
     case_capability = create_case_capability(case_repository, content_repository=case_content_repository)
     authority_capability = create_authority_capability(authority_repository)
     evidence_capability = EvidenceCapability(evidence_repository, case_capability)
+    atomic_consent_repository = create_consent_case_atomic_repository(
+        provider_composition=provider_composition,
+        consent_repository=consent_repository,
+        case_repository=case_repository,
+    )
     consent_capability = create_consent_capability(
         consent_repository=consent_repository,
         case_capability=case_capability,
+        atomic_repository=atomic_consent_repository,
     )
-    review_repository = document_review_repository or runtime_graph.setdefault(
-        "document_review", create_document_review_repository_for_platform(provider_composition=provider_composition)
+    review_repository = document_review_repository or _get_or_create(
+        runtime_graph, "document_review",
+        lambda: create_document_review_repository_for_platform(
+            provider_composition=provider_composition
+        ),
     )
     document_review_capability = DocumentReviewCapability(review_repository, case_capability=case_capability)
     civic_action_capability = create_civic_action_capability(
@@ -156,6 +152,7 @@ def create_surface_case_composition(
         case_capability=case_capability,
         evidence_repository=evidence_repository,
         document_review_repository=review_repository,
+        letter_drafting_capability=letter_drafting_capability,
         provider_composition=provider_composition,
         artifact_repository=artifact_repository,
         blob_store=blob_store,

@@ -11,6 +11,290 @@
 
 > **Completion rule:** A task is not COMPLETE merely because code or documentation exists. Engineering completion requires implementation, tests, repository verification, security/privacy review where applicable, functional verification, and evidence. Design completion is explicitly labelled DESIGN COMPLETE and must not be confused with implementation completion.
 
+
+## 0G. CURRENT EXECUTION CHECKPOINT — 02 JANUARY 2027 (REVERIFIED)
+
+**Purpose:** This checkpoint supersedes live repository, candidate, review and deployment facts in 0F. Earlier entries remain historical records. This update is documentation-only and is not a production release approval.
+
+### Repository and branch governance
+- Default branch: `main`, head `ff3600670065bd5af6008a6edaab22bf20fb9392`.
+- Candidate branch: `feat/canonical-civic-action-vertical-slice`, pre-documentation-update head `bdff4f6c814fe2fe6f346cd2cc33e93e0610dede`.
+- PR [#226](https://github.com/netzen-abm/janavani/pull/226): OPEN / DRAFT / UNMERGED, base `main`, 568 commits ahead, 221 changed files, +17,026 / -2,234. GitHub's compare endpoint reports the candidate is 568 commits ahead and 0 behind; GitHub mergeability is not release approval.
+- Exactly eight physical branch refs were re-queried:
+  1. `main`
+  2. `integration/canonical-platform`
+  3. `feat/canonical-case-kernel`
+  4. `feat/canonical-civic-action-vertical-slice`
+  5. `feat/canonical-sos-contract`
+  6. `feat/capability-scoped-consent-agent-enforcement`
+  7. `audit/postgres-provider-production-gates`
+  8. `chore/ecosystem-shared-capability-infrastructure`
+- All five PR #226 inline review threads are resolved. This is a correction to 0F: the Render manifest thread is also resolved as a code-review thread; its underlying production persistence/runtime acceptance gate remains open.
+- All recorded PR review submissions are `COMMENTED`; there are **zero independent APPROVED reviews**. Keep PR #226 Draft.
+- Exact-head push workflows and PR workflows were green on the pre-documentation-update head `bdff4f6...`: push CI and preview acceptance; PR CI, Architecture Guard, Dependency Review, Decentralized Capability Verification, Docker, Security CI and preview acceptance. This documentation commit changes the candidate SHA and requires its own fresh workflow evidence. Do not transfer pre-update checks to the new SHA.
+
+### GitHub release-governance control gap
+- Active `main` ruleset ID `25706799` currently requires **zero approving reviews**; stale approvals are not dismissed; last-push approval and review-thread resolution are not required; status-check freshness is not strict.
+- Its required contexts are currently `Secret Leak Check`, `Python Lint & Test` and `Rust Compilation & Clippy`.
+- This does not enforce the project's written independent-review requirement. Repository administration must update the ruleset to require at least one independent approval, dismiss stale approvals, require approval of the latest push, require resolved review threads and enable strict required-status-check freshness. Confirm the correct current CI context names before saving.
+- The connected GitHub integration used for this audit exposes ruleset reads but no ruleset update action. No ruleset change was made. Do not represent this administrative control gap as fixed until a fresh GET of the ruleset proves the new settings.
+
+### Candidate verification and duplication
+- The pre-update exact candidate workflows are green as listed above. A fresh run must verify the documentation-only candidate commit before its status is described as green.
+- The prior exact-tree audit for candidate `bdff4f6...` recorded 1,149 tree entries / 1,005 blobs and five exact-blob duplicate groups. The groups consisted of archived/current copied assets, newline-only or empty placeholders/package markers, and identical archived legacy files. No duplicate non-empty active executable implementation body was established by that exact-blob scan; semantic duplication was not ruled out.
+- Do not delete package markers, empty placeholders or archived copies solely because their blobs match. Verify imports, package discovery, history and archive provenance first.
+- PR #203 (`integration/canonical-platform`) and PR #204 (`chore/ecosystem-shared-capability-infrastructure`) remain divergent from this candidate. Do not merge either wholesale; selectively extract only unique, verified and still-needed changes.
+
+### Production-versus-preview truth
+- Render production service `JanaVani` still tracks `main` at `ff360067...` and runs the canonical API. Its directly listed environment-key names are `SUPABASE_URL` and `SUPABASE_ANON_KEY`; linked environment groups may not be included in that listing.
+- Separate Render preview services exist for API, Dynamic Web and WebApp on `feat/canonical-civic-action-vertical-slice`. They are previews, not production citizen-facing services.
+- Railway's `janavani-telegram-webhook` service still tracks `chore/ecosystem-shared-capability-infrastructure` and its latest deployment is `SLEEPING`; the separate `telegram-bot` service tracks `main` and is also `SLEEPING`. No Railway volume or bucket was present in the inspected production environment.
+- Candidate `src/bot_telegram.py` fails closed against the legacy polling launcher. Main still contains `run_polling(drop_pending_updates=True)` and a Render worker declaration that invokes it. Do not sync/deploy the current main Blueprint or launch that worker. Webhook remains the only approved Telegram Bot API update transport.
+
+### P0 release gates — unchanged and still open
+1. **Trusted identity/session:** verify the actual upstream issuer, signing/claims, Redis replay store, session expiry/revocation and cross-instance behaviour (#238, #209).
+2. **PostgreSQL authorization:** reconcile migration history, default ACLs, excess privileges and table-specific RLS; prove owner A/owner B/anonymous/delegated access in isolated staging (#242, #211). The active Supabase audit found 11 application tables without RLS policies; direct checks did not show ordinary CRUD access for `anon` or `authenticated`. Do not overstate this as proven public data disclosure. Excess `TRUNCATE`, `REFERENCES` and `TRIGGER` grants on `external_identity_pairings` remain a concrete ACL defect.
+3. **Private-content recoverability:** approve either an accurately disclosed local-first workflow or explicit encrypted, owner-scoped durable storage with retention/deletion and restart/backup recovery (#212).
+4. **Citizen-controlled lifecycle:** prove consent, review, exact-revision approval and external delivery are separate. Trace all reachability to `SubmissionCapability`; current product mode must not invoke authority-side delivery (#244, #249).
+5. **WebApp acceptance:** prove authenticated issue intake → preparation consent → canonical draft → review → approval of the exact artefact → PDF/DOCX download → owner-scoped retrieval after restart (#209).
+6. **Telegram acceptance:** prove webhook secret validation, encrypted durable acceptance before HTTP 202, idempotency, post-commit replay safety, restart/lease/retry/dead-letter, bounded shutdown and content-free logging on an independent runtime (#228, #210, #217, #219).
+7. **Independent release review:** obtain an independent APPROVED review on the exact current PR head; do not promote on preview CI alone.
+
+### Current next actions
+1. Complete the documentation-only candidate update, refresh PR #226 metadata and issue #207 with the exact new SHA, and obtain a fresh exact-head workflow result.
+2. Have a repository administrator close the ruleset approval gap, then establish isolated staging for identity, PostgreSQL policy, content recovery and full WebApp acceptance. Keep production services, database, secrets and webhook registration unchanged until the acceptance evidence is approved.
+
+**Status: source candidate remains under review; production release is NOT READY.**
+
+
+## 0F. CURRENT RELEASE-READINESS CHECKPOINT — 02 JANUARY 2027
+
+**Purpose:** Supersede stale live-state figures in earlier checkpoints while preserving their historical record. This is a controlled execution checkpoint, not production approval.
+
+### Exact repository state — reverified before this update
+- Default branch: `main`.
+- `main` head: `ff3600670065bd5af6008a6edaab22bf20fb9392`.
+- Current integration candidate: `feat/canonical-civic-action-vertical-slice` at `1aa3e81126b24a4095c71625f801a2c4eaaa2b4b`.
+- PR [#226](https://github.com/netzen-abm/janavani/pull/226) is OPEN / DRAFT / UNMERGED, base `main`, 221 changed files and 567 commits ahead. GitHub reports it mergeable, but mergeability is not release approval.
+- Exactly **eight physical branch refs** were queried immediately before this documentation update. No branch was created, deleted, force-moved or merged.
+- Exact-head push workflows passed: CI and Preview Deployment Acceptance. Exact-head pull-request workflows passed: CI, Architecture Guard, Dependency Review, Decentralized Capability Verification, Docker, Security CI and Preview Deployment Acceptance.
+- Recorded review submissions are COMMENTED; no independent APPROVED review is recorded. Keep PR #226 Draft.
+- No production deployment, Blueprint sync, database migration, service restart, environment-variable change or secret change was performed by this update.
+
+### Duplication audit — candidate tree
+- Recursive candidate tree: 1,149 entries.
+- Active source/configuration files inspected by extension: 571 (archive paths excluded).
+- Two exact-blob duplicate groups were found, both consisting only of zero-byte or newline-only placeholders/data files. No duplicated non-empty active implementation body was identified by this exact-blob scan.
+- Do not delete these placeholders solely because their contents match. First establish package/import/test discovery and data-file ownership, then archive with a manifest if they are genuinely obsolete. Exact-blob equality is not a substitute for semantic duplication analysis.
+
+### Release priorities — ordered gates, not additional features
+
+**P0-A — Trusted identity and replay protection**
+- Verify the actual trusted identity issuer, signing/claim contract, issuer/audience, key rotation and revocation.
+- Verify one-use assertion replay protection and opaque session continuity against the same deployed API and WebApp.
+- Missing or unavailable identity/replay dependencies must fail closed.
+
+**P0-B — PostgreSQL authorization and privilege reconciliation**
+- Continue [Issue #242](https://github.com/netzen-abm/janavani/issues/242).
+- Map every affected table to its capability, exact runtime role and permitted operations.
+- Reconcile ACLs/default privileges, especially the confirmed excessive privileges on `external_identity_pairings`.
+- Complete the existing principal-context/RLS policy design; prove owner A allow, owner B deny, anonymous deny, explicit delegation only, and pooled-connection context cleanup.
+- Use an isolated staging database. Do not blanket-enable RLS or run an unreviewed migration against the production-like database.
+
+**P0-C — Durable citizen content and document recovery**
+- Resolve the Case-content privacy/recoverability contract.
+- Keep private narrative out of general Case metadata and reusable template records.
+- Provide owner-scoped durable content and artifact retrieval with encryption, retention/deletion, transactional references, backup/restore and restart tests.
+- Do not treat browser IndexedDB or an in-memory provider as server-side durable recovery.
+
+**P0-D — WebApp end-to-end acceptance**
+- On the exact candidate, prove: issue intake → guidance/missing fields → preparation consent → canonical draft → review → approval of a specific revision → PDF/DOCX download → retrieval after restart.
+- Prove one principal cannot retrieve another principal's content.
+- Preserve the citizen-controlled delivery contract: Janavani prepares and provides the document; the citizen independently sends it. Do not represent a generated/downloaded document as submitted, delivered or acknowledged.
+
+**P0-E — Telegram webhook delivery acceptance**
+- Continue [Issue #228](https://github.com/netzen-abm/janavani/issues/228) and [Issue #210](https://github.com/netzen-abm/janavani/issues/210).
+- Converge the already-existing webhook implementation selectively; do not build a second webhook or merge a divergent branch wholesale.
+- Prove encrypted durable acceptance before HTTP 202, duplicate update idempotency, worker retry/dead-letter, lease recovery, PostgreSQL outage/restart, bounded shutdown and operator visibility without citizen-content logging.
+- Prove Telegram and WebApp failure isolation and the shared authorized-principal continuity path.
+- Telegram's Bot API is not an end-to-end encrypted citizen channel. Keep the concise privacy notice and route sensitive workflows to the more suitable WebApp path.
+
+**P0-F — Citizen agency and release review**
+- Keep preparation consent, document review/approval and external action as separate states.
+- Trace and test that the current production-mode journey cannot invoke an authority-side delivery transport.
+- Obtain independent security/engineering review and close the release gates before changing PR #226 from Draft or proposing a production rollout.
+
+### Telegram transport policy — webhook now, polling only by an explicit future decision
+
+**Current policy**
+- Webhook is the only approved Telegram Bot API update transport for this engineering cycle.
+- Candidate `src.bot_telegram.build_application()` remains the shared, transport-neutral handler/application composition point.
+- Candidate `src.bot_telegram.main()` fails closed; do not restore an unconditional `run_polling()` call.
+- Candidate `src.web.telegram_webhook_app:app` is the webhook ingress. It validates the Telegram secret header and commits updates to the encrypted durable inbox before acknowledging them. Its internal inbox-worker queue polling is database work, not Telegram Bot API `getUpdates`.
+- The current `main` branch still contains a legacy `run_polling(drop_pending_updates=True)` start path and a Render worker declaration pointing at it. **Do not sync/deploy that main Blueprint or start that worker.** The `drop_pending_updates=True` argument is particularly unsafe because it discards queued Telegram updates.
+
+**How to preserve polling as a future option without running it now**
+- Do not add a second bot, duplicate handlers or a second business workflow. Preserve the shared `build_application()` and keep transport selection outside the domain/capability layer.
+- If a later, documented operational requirement justifies polling (for example, a controlled environment that cannot accept inbound HTTPS), add a narrowly scoped, explicit opt-in launcher reusing the same application and handlers. Default must remain webhook; absence/invalid transport configuration must fail closed. This is a future change, not part of the current candidate.
+- The future poller must be single-instance for the bot token, protected by an exclusive deployment/lease lock. It must not start while Telegram reports a webhook URL.
+- Persist each received update to the same encrypted durable inbox before advancing the long-poll offset. Advance the offset only after durable commit; preserve `update_id` idempotency and replay-safe business effects. Never run independent pollers for one bot token.
+- Use long polling with a positive timeout, not short polling. Keep the offset/recovery cursor durable and observable. Do not discard pending updates during a transport change.
+
+**Controlled webhook → polling transition (only after release approval)**
+1. Announce a maintenance window; stop new application-level work as appropriate and allow the durable inbox worker to drain or safely retain all accepted updates.
+2. Query Telegram `getWebhookInfo`; record the webhook URL, pending update count and last delivery error. Verify the status through the exact production bot identity.
+3. Stop the webhook service cleanly and verify no webhook process is still registering or resetting the webhook.
+4. Call `deleteWebhook(drop_pending_updates=false)`; verify the webhook URL is empty. Never set `drop_pending_updates=true`.
+5. Start exactly one guarded poller. It must persist every returned update before issuing the next offset that confirms it to Telegram.
+6. Verify queue lag, update age, duplicate suppression, retry/dead-letter behaviour, restart recovery and operator alerts before ending the maintenance window.
+
+**Rollback polling → webhook**
+1. Stop the poller and release its single-instance lock.
+2. Verify no `getUpdates` consumer remains.
+3. Register the HTTPS webhook using the production secret, `drop_pending_updates=false`, and the approved update types.
+4. Verify `getWebhookInfo` reports the intended URL and monitor pending count/error fields and inbox processing.
+5. Do not run webhook and polling concurrently. Telegram explicitly defines these two update-receipt methods as mutually exclusive.
+
+**Scale recommendation**
+- A larger audience is not, by itself, a reason to switch to polling. Keep webhook as the preferred production transport: Telegram supports a configurable webhook connection count (up to 100), and the existing encrypted inbox provides the intended durable handoff. Scale the webhook ingress and inbox worker under load testing and measured queue-lag/latency SLOs.
+- Treat polling as a development/diagnostic or exceptional deployment fallback, not as the normal high-volume scaling strategy. Telegram states that incoming updates are retained for no more than 24 hours, so the Janavani durable inbox, alerting and recovery process remain essential whichever transport is selected.
+- Official transport contract: [Telegram Bot API — Getting updates, setWebhook, deleteWebhook and getWebhookInfo](https://core.telegram.org/bots/api).
+
+### Track C — WordPress / public discovery boundary
+- WordPress remains the explanatory and navigation front door; Dynamic Web owns public pathway discovery; WebApp owns the private citizen workflow; Telegram remains an independent messaging adapter.
+- No live WordPress pages or menus were changed or certified in this checkpoint. Align its primary CTA and handoff only after the WebApp destination, authentication contract and privacy notice are verified.
+- Do not move Case narratives or secrets through WordPress links, query strings or public analytics.
+
+### Explicitly deferred
+- No new drafting engine or micro-skills. Keep one canonical `LetterDraftingCapability` and one versioned template catalogue.
+- Private citizen format models remain owner-scoped structural preferences only, saved after explicit confirmation. Shared few-shot exemplars require separate contribution consent, screening, qualified review, source/jurisdiction/version metadata and revocation governance.
+- No fine-tuning yet. First build synthetic/approved evaluation sets, deterministic baselines, and a curated reviewed retrieval corpus. A citizen approving their own document does not consent to shared reuse or model training.
+- Android/iOS, WhatsApp, Messenger, DApp/Web3, advanced agents, public scorecards and new observatories remain deferred until the P0 journey is accepted.
+
+### Next two execution actions
+1. Resolve the trusted identity, PostgreSQL ACL/RLS, and durable Case-content gates in controlled staging; then demonstrate the full authenticated WebApp document journey and restart/owner-isolation recovery on the exact candidate.
+2. Complete Telegram webhook failure/replay/restart acceptance and cross-surface identity continuity; only then request independent review of the candidate. Keep polling disabled throughout.
+
+**Release decision:** preserve exactly eight refs; keep PR #226 Draft; no new feature branch; no production cutover; no main-branch deployment of the legacy polling worker; no production migration or paid resource provisioning without explicit approval.
+
+---
+## 0E. LIVE RE-VERIFICATION — 30 DECEMBER 2026
+
+**Purpose:** Reconcile the checklist with the live GitHub state and the exact candidate source/runtime evidence inspected on 30 December 2026. This checkpoint supersedes stale candidate SHA and branch-count references in earlier dated notes; historical entries are retained for traceability.
+
+### Repository and release control — verified live
+- Default branch: `main` at `ff3600670065bd5af6008a6edaab22bf20fb9392`.
+- Physical branch inventory: exactly **eight** refs. No branch was created, merged, archived, force-moved or deleted during this checkpoint.
+  1. `main` — `ff3600670065bd5af6008a6edaab22bf20fb9392`
+  2. `integration/canonical-platform` — `74df4120af8ead3f295f3cbea19494d29b5721b4`
+  3. `feat/canonical-case-kernel` — `4edf689c542d830eef67e9a1a0ad080b7a5f2909`
+  4. `feat/canonical-civic-action-vertical-slice` — `4f20aa6cde28fc11ad2b2ce1e64617c076edb8e2`
+  5. `feat/canonical-sos-contract` — `f0d13772f58aef5e10bd84037897247e2935b725`
+  6. `feat/capability-scoped-consent-agent-enforcement` — `3a2736b4bc6882493595e2404c11d67cce4680b5`
+  7. `audit/postgres-provider-production-gates` — `5fbb59b9cc9ecb794a269352831df4cfa52b97da`
+  8. `chore/ecosystem-shared-capability-infrastructure` — `5101aa663a93d200ec8a67b9d2933d5794ff346c`
+- PR [#226](https://github.com/netzen-abm/janavani/pull/226) is **OPEN / DRAFT / UNMERGED**, base `main`, head `feat/canonical-civic-action-vertical-slice` at `4f20aa6cde28fc11ad2b2ce1e64617c076edb8e2`; current diff: 178 files, 467 commits ahead.
+- Exact-head workflow runs observed as successful: CI `52712146852`; Architecture Guard `52712146849`; Dependency Review `52712146881`; Security CI `52712146832`; Decentralized Capability Verification `52712146911`; Docker `52712146891`; Preview Deployment Acceptance `52712146946`.
+- Five inline review threads exist: four resolved and one still unresolved. The outstanding P1 thread is on `render.yaml` and concerns durable Case storage/runtime configuration. All recorded review submissions are COMMENTED; no independent APPROVED review is present.
+- The earlier 0D entry names candidate head `6763f00c0b1995a91dbacb744c5e7f31cca094d9`; that is not the live PR head now. Use this 0E SHA as the current repository baseline.
+
+### WebApp and document journey — implemented components, integration still blocked
+- `src/webapp/assets/janavani-local-vault.js` stores local drafts in browser IndexedDB. The UI discloses that the browser store is not encrypted by Janavani.
+- `POST /submit-issue` creates an owner-scoped metadata-only Case shell. It deliberately does not transmit the narrative; the browser controller associates the Case ID with the local draft and then stops.
+- The Case workspace's `GET /cases/{case_id}/prepare` calls the API document-draft GET route without supplying the local draft. The shell contains an empty narrative, so this is not a complete local-draft → canonical document path.
+- The API already has a template-backed `POST /civic/cases/{case_id}/document/draft` route that uses the shared `LetterDraftingCapability`. However, the WebApp local-draft journey does not call it, and that route does not itself enforce a prior request-scoped acknowledgement for sending the local narrative to server processing.
+- `CaseContentRepository` is explicitly a non-durable content boundary; the candidate includes an in-memory implementation. The document-review contract also includes an in-memory provider, and the current candidate PR body identifies document-review persistence as memory-only. These are not restart-safe acceptance evidence.
+- **Decision:** do not connect browser-local narratives to the server-backed Case document route until the consent-before-transfer boundary and a reviewed, owner-scoped, durable staging provider are verified. Do not disguise process memory as device storage or durable Case persistence. Keep document generation/download separate from external submission.
+
+### Identity, persistence and deployment — gates remain open
+- Candidate API identity is carried as a request-scoped signed Bearer assertion from the WebApp session cookie; protected routes fail closed without it. Source/tests are not proof that the trusted identity gateway and production assertion/replay configuration are operating in the deployed environment.
+- The Render workspace inspection found no managed PostgreSQL or Key Value/Redis instances. The live Render `JanaVani` service still tracks `main` at `ff3600670065bd5af6008a6edaab22bf20fb9392`. The three candidate preview services are separate from production; preview evidence does not authorize production activation.
+- No production Blueprint sync, paid-resource provisioning, database role/migration, environment-variable change or production deployment was performed.
+- Keep the unresolved PR #226 P1 durable Case-storage review thread open until approved PostgreSQL, least-privilege roles/RLS, replay protection, identity, backup/restore and restart-recovery evidence exist on a controlled staging target.
+
+### Telegram runtime — webhook candidate, polling hazard on main
+- On the candidate branch, `src/bot_telegram.py` fails closed rather than starting polling, and candidate `render.yaml` declares a separate webhook service.
+- Fresh Railway production inventory on 30 December 2026 confirms `janavani-telegram-webhook` is configured from `chore/ecosystem-shared-capability-infrastructure` at `649d3f36e61ab0db7b9b368737c7ca1d8aa39694`, but its latest deployment is **SLEEPING** and `sleepApplication=true`. The separate `telegram-bot` service is also **SLEEPING** and starts `src.web.canonical_app:app` (not a Telegram polling worker). No Telegram service is currently confirmed online. Railway shows no attached volumes or Railway-managed database resources in this environment; the webhook declares an inbox DSN environment variable, but its actual external target was not inferred. Telegram `getWebhookInfo` was not queried, so webhook registration and pending-update count remain unverified. Do not wake/redeploy either service until the exact webhook code, external inbox durability, sleep policy, update backlog and restart/failure acceptance are verified.
+- On `main`, `src/bot_telegram.py` still calls `application.run_polling(drop_pending_updates=True)`, and `render.yaml` still declares `janavani-telegram` with `python src/bot_telegram.py`. Do not sync or deploy that main-branch worker declaration.
+- Exact-head Preview Deployment Acceptance passed its CI webhook/inbox/replay checks. This is not proof of production worker completion, PostgreSQL outage recovery, restart recovery or production failure isolation.
+- Webhook and long-polling adapters may coexist in source code, but Telegram exposes them as mutually exclusive update-delivery modes for one bot token. Never run them concurrently for the same token. Webhook remains the selected mode for current testing; a future switch to polling must be a controlled stop → delete webhook without dropping pending updates → start exactly one poller sequence, with the reverse sequence for returning to webhook.
+
+### WordPress and shared drafting scope
+- WordPress remains the explanatory/navigation and handoff surface; the interactive Case/document workflow remains in the independent WebApp/Dynamic Web runtimes. No WordPress navigation or content was changed in this checkpoint.
+- The candidate retains one shared, template-backed drafting capability for civic letters, complaints, RTI, petitions, representations and contracts. Do not create micro-skills or a second drafting engine.
+- Citizen-specific reusable structural formats remain subject to the separate owner-isolation, explicit-save, delete and restart-durability gates. Do not store completed drafts, personal data or sensitive narratives as training examples. User-approved, privacy-reviewed outputs may inform a curated, versioned, source-checked evaluation/template corpus; automated model training is not established by the current source.
+
+### Next two proof actions
+1. Resolve the P1 durable Case-storage gate on PR #226 and prove identity, RLS/owner isolation, request-scoped consent, restart recovery and the browser-local → Case → review → PDF/DOCX path on the exact candidate in staging.
+2. Prove Telegram webhook delivery completion, duplicate/replay idempotency, PostgreSQL failure/restart/retry/dead-letter behavior and Web/API failure isolation on an approved staging runtime; keep polling disabled.
+
+**Release decision:** retain the eight verified refs; keep PR #226 Draft; do not merge, sync the production Blueprint, enable polling, provision paid services or change production until the above gates and independent approval pass.
+
+---
+
+## 0D. CURRENT EXECUTION UPDATE — 30 DECEMBER 2026
+
+**Scope:** Exact-head verification and bounded implementation of canonical Accountability Feedback persistence. This checkpoint records candidate evidence only; it does not authorise production activation.
+
+### Verified repository, branch and candidate state
+- Physical branch inventory: exactly eight approved refs. No branch was created, merged, archived or deleted in this cycle.
+- PR [#226](https://github.com/netzen-abm/janavani/pull/226) remains OPEN / DRAFT, based on `main`. Candidate head: `6763f00c0b1995a91dbacb744c5e7f31cca094d9`.
+- Exact-head CI run [#5331](https://github.com/netzen-abm/janavani/actions/runs/52700587283) passed: Python lint/test job (including canonical tests, live PostgreSQL RLS isolation, backup/restore and restart durability), Rust Compilation & Clippy, and branch-budget check.
+- Exact-head preview acceptance run [#306](https://github.com/netzen-abm/janavani/actions/runs/52700587406) passed both the deployed WebApp/Dynamic Web/API journey and Telegram webhook, encrypted inbox and replay acceptance.
+- Four of five existing PR review threads are resolved. The remaining thread is the production durable Case-storage gate. Recorded PR reviews are COMMENTED; independent maintainer approval is not yet present.
+
+### Accountability Feedback implementation
+- The existing canonical `AccountabilityFeedbackCapability` and provider boundary are retained; no parallel feedback engine was created.
+- Candidate adds `PostgresAccountabilityFeedbackRepository` and migration `db/migrations/20261230120000_accountability_feedback.sql`.
+- PostgreSQL requires the separately provisioned `janavani_feedback_service` LOGIN role with NOSUPERUSER and NOBYPASSRLS. Migration enables and forces RLS; the provider validates the role, RLS state and SELECT/INSERT-only privileges. The provider does not create roles or schema automatically.
+- Production runtime requires `JANAVANI_ACCOUNTABILITY_FEEDBACK_REPOSITORY_PROVIDER=postgres` and the separate `JANAVANI_ACCOUNTABILITY_FEEDBACK_DSN`; candidate Render declarations exist for canonical API and Telegram webhook.
+- Web API now reuses one feedback capability/repository per FastAPI process rather than constructing a new in-memory repository on every request. POST→GET aggregate behavior has regression coverage.
+- The new PostgreSQL record omits `actor_ref`; free-text commentary can still contain identifying or sensitive information. Do not describe feedback as anonymous solely because actor references are not stored. PII minimisation, retention, deletion/export and audit lifecycle remain incomplete.
+
+### Runtime and production distinction
+- Render account inspection found no managed PostgreSQL or Key Value instances. The live `JanaVani` service still tracks `main`; its visible environment key list contains only `SUPABASE_URL` and `SUPABASE_ANON_KEY`.
+- Candidate Render manifest has not been synced to the live service. No production role, DSN, migration, environment variable, deployment or customer data was changed.
+- Exact-head preview acceptance is candidate evidence, not proof that the live production service is running this candidate.
+
+### Duplication and scope audit
+- Static tree scan covered 318 active Python/Rust source files. One repeated-content group consists of package `__init__` files and newline-only legacy storage placeholders; no duplicated non-empty active implementation body was identified. These placeholders were not deleted without dependency evidence.
+- Existing WordPress navigation was not changed. WordPress remains the explanatory/handoff surface; WebApp owns interactive case and draft workflows.
+- Multilingual/accessibility work remains NOT STARTED. Do not claim the 22-language rollout is implemented.
+
+### Next proof gates
+1. Provision the approved staging persistence dependencies and restricted database roles; rehearse backup/restore, apply the feedback migration in staging, and verify role, RLS, restart and recovery before any production proposal.
+2. Complete public submission authentication, rate limiting/idempotency and abuse controls, free-text privacy/retention/deletion policy, and an independent review. Keep public rankings and composite scores disabled until measurement methodology and disclosure safeguards are validated.
+
+**Release decision:** PR #226 remains Draft and unmerged. The eight-branch invariant is satisfied. Production activation is blocked by missing runtime resources/configuration, privacy/retention controls, and independent review.
+
+## 0C. CURRENT EXECUTION UPDATE — 01 NOVEMBER 2026
+
+**Purpose:** Record the latest repository, CI, and runtime evidence without replacing historical checkpoints. This is a source/runtime checkpoint, not a production-readiness declaration.
+
+### Verified repository and CI state
+- A fresh GitHub branch query returned exactly eight physical branch refs: `main`, `integration/canonical-platform`, `chore/ecosystem-shared-capability-infrastructure`, `audit/postgres-provider-production-gates`, `feat/canonical-case-kernel`, `feat/canonical-civic-action-vertical-slice`, `feat/canonical-sos-contract`, and `feat/capability-scoped-consent-agent-enforcement`.
+- PR [#226](https://github.com/netzen-abm/janavani/pull/226) is still Draft/open/unmerged. It contains the existing shared deterministic drafting catalogue, Dynamic Web/WebApp journeys, consent-gated optional AI, and webhook-only Telegram candidate.
+- The current PR-head workflow checks inspected during this audit passed: CI (run `41218279479`), preview acceptance (run `41218279491`), Security CI (`41218279478`), Architecture Guard (`41218279598`), Dependency Review (`41218279634`), and Docker (`41218279475`). Passing checks establish tested candidate evidence, not full production readiness.
+- The candidate branch already contains a bounded Telegram inbox connection timeout and exception-safe worker shutdown. Do not create a duplicate fix.
+
+### Production/runtime blockers
+- Railway production service `janavani-telegram-webhook` is currently reported as **SLEEPING**. Its latest deployed revision is on `chore/ecosystem-shared-capability-infrastructure` at `649d3f36e61ab0db7b9b368737c7ca1d8aa39694`.
+- Railway logs show webhook POSTs returning HTTP 202 on earlier dates, but the 202 response confirms durable inbox acceptance only. Shutdown logs on 31 October show `psycopg.errors.ConnectionTimeout` while the inbox worker was claiming work, followed by application shutdown failure. Delivery completion, restart recovery, dead-letter behavior, and production database availability remain unaccepted.
+- The deployed `chore/ecosystem-shared-capability-infrastructure` code does not yet contain the candidate's complete shutdown guard/connection timeout. Production must not be redeployed or switched to candidate code until the current database route and recovery path are proved in a safe environment.
+- The separate Railway `telegram-bot` service is also sleeping. The current `main` branch's `src/bot_telegram.py` still exposes a `run_polling()` entry point; the candidate changes that entry point to fail closed. Do not start the polling entry point or enable a polling service.
+- Cloudflare Worker `janavani` exists, but the inspected settings have no bindings or secret bindings, workers.dev is disabled, and no Worker domains were returned. It is not yet a verified public application entry point.
+- Citizen-owned saved document structures are present in candidate source, but authenticated save/list/read/delete, cross-owner denial, deployed persistence, and restart durability are not yet accepted. Keep Issue [#231](https://github.com/netzen-abm/janavani/issues/231) open and fail closed; no in-memory production fallback.
+- The public WordPress site is the explanatory/content surface. The Dynamic Web and WebApp remain separate product runtimes; do not move citizen drafting or application business logic into WordPress page content.
+
+### Release decision
+- Keep PR #226 Draft and unmerged until deployment/runtime gates are satisfied.
+- Keep exactly eight physical branch refs. Do not delete, merge, or create branches to force the count.
+- Do not enable polling, change production service settings, apply database migrations, provision paid resources, attach public Cloudflare routes, or publish new WordPress content as part of this checkpoint.
+
+### Next two proof gates
+1. **Telegram reliability:** establish approved database reachability and service availability; test authenticated webhook acceptance, encrypted inbox delivery, duplicate/replay idempotency, connection outage, restart, retry/dead-letter, and graceful shutdown against the candidate code before considering production convergence.
+2. **Private reusable document formats:** configure the approved trusted identity/replay-protection and least-privilege persistent-storage boundary, then prove explicit-save confirmation, owner A save/read, owner B denial, deterministic reuse without an AI call, delete, and restart durability on a deployed staging service.
+
 ## 0B. CURRENT EXECUTION UPDATE — 23 OCTOBER 2026
 
 **Current objective:** converge the shared civic-action workflow, verify WebApp and Telegram independently, and retire one proven redundant branch without creating a tenth branch.
@@ -823,3 +1107,110 @@ Preserve cohesion when splitting would duplicate orchestration, fragment invaria
 
 Green static analysis or CI alone is not production certification. Production readiness requires runtime/deployment evidence for every applicable gate above.
 
+
+
+# 34. ENGINEERING PROOF CYCLE — 2026-12-29
+
+## Exact candidate and repository governance
+
+- [x] Exactly eight physical active branches verified on GitHub.
+- [x] `main` remains the default integration branch.
+- [x] Candidate integration PR #226 remains open and Draft; no merge or branch consolidation was performed.
+- [x] Candidate head verified: `147011a8b690e76f8b6b540e1924f2311761af2c`.
+- [x] Two narrowly scoped commits added to the existing sanctioned candidate branch:
+  - `a5409ccc3d522180b79662732825cfcaba35b83e` — register the contract-terms conversation state and add routing coverage.
+  - `147011a8b690e76f8b6b540e1924f2311761af2c` — align the regression test import with the registry's runtime module path.
+- [x] No new branches, architecture layers, or production configuration changes created in this cycle.
+
+## Exact-head verification
+
+- [x] GitHub CI passed for the candidate head: Python Lint & Test, Rust Compilation & Clippy, and branch-budget.
+- [x] Preview deployment acceptance passed for the same candidate head.
+- [x] Preview acceptance verified the WebApp, Dynamic Web and API deployed revision before exercising the synthetic draft journey.
+- [x] Telegram webhook contract, encrypted inbox, deduplication/retry and crash/replay acceptance passed.
+- [x] Contract drafting now routes `WAITING_FOR_CIVIC_DRAFT_CONDITIONS` to the existing civic-draft text handler; contract flow coverage collects jurisdiction and requested terms.
+- [x] Civic draft text updates are rejected in non-private chats before transient draft state is read or changed.
+- [x] Artifact provider composition maps the public `JANAVANI_ARTIFACT_REPOSITORY_PROVIDER` deployment key to the canonical `document_artifact` domain.
+- [x] Preview acceptance is bound to the expected candidate SHA for the API, WebApp and Dynamic Web.
+
+## Review disposition
+
+- [x] Four code/workflow review threads resolved after implementation and exact-head verification.
+- [ ] One production persistence/deployment thread remains intentionally open.
+- [ ] Independent maintainer approval has not been recorded; PR #226 remains Draft.
+
+## Release blockers — not implied complete by preview CI
+
+- [ ] The connected Render workspace has no managed PostgreSQL or Key Value/Redis instances.
+- [ ] Production Render service `JanaVani` still tracks `main` at `ff3600670065bd5af6008a6edaab22bf20fb9392`; its observed environment-key set contains only `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The candidate production manifest has not been synced to this service.
+- [ ] Production database, least-privilege roles, RLS/migrations, Redis replay store, S3 bucket/credentials, trusted identity gateway and operational recovery controls remain to be provisioned and verified.
+- [ ] Railway's Telegram webhook service remains on the older `chore/ecosystem-shared-capability-infrastructure` branch and its latest deployment is SLEEPING. No polling runtime is authorised.
+- [ ] The passing preview journey is a synthetic, transient draft preview; it does not establish the complete authenticated, durable Case lifecycle, real citizen data handling, external submission, or production Telegram availability.
+- [ ] Multilingual implementation remains not started as a product capability: existing translation infrastructure is present, but language packs, locale-aware templates, language preference, RTL/rendering and first-wave language acceptance are not complete.
+
+## Next proof order
+
+1. Establish approved durable PostgreSQL, roles/RLS, migration and recovery evidence; configure Redis replay, S3 and trusted identity integration before production Case acceptance.
+2. Prove authenticated Case creation → evidence → drafting → review → purpose-specific consent → artifact generation → citizen-controlled download, with persistence across process restart and user isolation.
+3. Bring Telegram webhook onto the verified candidate only after its production secrets, encrypted inbox database and independent runtime/health checks are configured; prove Web/Telegram Case continuity and failure isolation.
+4. After those gates, ship the phased language foundation and first-wave locales without fragmenting the drafting capability.
+
+**Status: candidate preview proof improved; production release is NOT READY.**
+
+
+
+## 0H. TELEGRAM INBOX WORKER RECOVERY — EXACT-HEAD ACCEPTANCE — 02 JANUARY 2027
+
+**Scope:** A narrowly bounded reliability correction to the existing webhook lifecycle. No new runtime surface, transport, database table, provider, abstraction layer or feature branch.
+
+### Verified defect and correction
+- Prior behaviour marked webhook readiness false when the long-running Telegram inbox worker unexpectedly exited, but did not restart that worker in-process. The durable inbox could retain accepted updates without a live consumer until the service itself restarted.
+- Updated the existing `src/web/telegram_webhook_lifecycle.py` to supervise the existing `run_inbox_worker` task.
+- The supervisor restarts an unexpectedly exited worker using the existing bounded retry constants; delay increases to the existing 30-second ceiling and resets after a sustained run.
+- Readiness remains false during retry backoff and becomes true only while the child worker is running.
+- Shutdown cancels the supervisor and child worker cleanly. Logs record the exception type only, not exception text, payloads, connection strings or secrets.
+- Webhook setup remains the sole Bot API ingress. Existing `drop_pending_updates=False` is preserved. No call to Telegram `getUpdates` or `run_polling` was introduced.
+- Updated the existing `tests/test_telegram_webhook_runtime.py` with recovery, readiness and cancellation regression coverage.
+- Files changed by this correction: two existing source/test files. No new files were created.
+
+### Exact code-bearing candidate and workflow evidence
+- Exact code-bearing head: `adbcf86a597a1131dc15609b096d24d401d29eea`.
+- PR #226 remains OPEN / DRAFT / UNMERGED, base `main`, 572 commits, 221 changed files.
+- Physical repository refs re-queried: exactly eight approved branch roles; no branch was created, deleted, force-moved or merged.
+- Push CI: **PASS** — Python Lint & Test, Rust Compilation & Clippy, branch-budget.
+- Exact canonical suite: **757 passed, 7 warnings**. The new `test_inbox_worker_supervisor_restarts_after_unexpected_exit` and `test_unexpected_supervisor_exit_marks_runtime_unready` both passed.
+- Python CI also completed the ephemeral PostgreSQL RLS isolation, backup/restore and restart-durability gates. These are CI-owned disposable database tests, not proof that the live Supabase project is repaired.
+- Push Preview Deployment Acceptance: **PASS**, including webhook contract, encrypted inbox/replay and deployed API/WebApp/Dynamic Web candidate acceptance.
+- PR CI: **PASS** — Python Lint & Test, Rust Compilation & Clippy, branch-budget.
+- PR Preview Deployment Acceptance, Security CI, Architecture Guard, Dependency Review, Docker and Decentralized Capability Verification: **PASS**.
+- All five PR #226 inline review threads are resolved; independent APPROVED reviews remain zero. Keep PR #226 Draft.
+
+### Live infrastructure recheck — read-only
+- Render production service `JanaVani` continues to track `main`; no managed Render PostgreSQL or Key Value instance was found in the workspace. The three candidate surfaces remain preview services.
+- Railway production still contains the two existing Telegram services. `janavani-telegram-webhook` tracks `chore/ecosystem-shared-capability-infrastructure`; `telegram-bot` tracks `main`. Both latest deployments are **SLEEPING**. No Railway volume, bucket or pending configuration patch was present.
+- No Render deploy/Blueprint sync, Railway source switch/restart/wake, Telegram webhook registration, polling activation, DB migration, ACL/RLS change, secret update or paid resource provisioning occurred.
+
+### Live Supabase security and migration gate — read-only
+- Janavani Supabase project `sysiblufgixbqqsdbywn` is ACTIVE_HEALTHY, PostgreSQL 17.6.1.155, ap-south-1.
+- The live migration ledger still contains ten applied migrations (through `20261026093756`).
+- In `public`, the 11 Janavani application tables remain RLS-disabled with zero policies. A direct effective-privilege query found no ordinary SELECT/INSERT/UPDATE/DELETE privileges for `anon` or `authenticated` on these 11 tables. Do **not** describe this as proof of public CRUD/data disclosure.
+- `external_identity_pairings` still carries unnecessary effective `TRUNCATE`, `REFERENCES` and `TRIGGER` privileges for `anon` and `service_role`; this is a concrete ACL issue requiring a reviewed forward-only migration.
+- Current row counts, without selecting content: 31 `telegram_update_inbox` receipts; zero rows in the other ten application tables.
+- Wider non-system schema inventory found additional RLS-disabled Supabase-managed `auth`, `realtime`, `vault` and migration metadata tables. Most of those showed no ordinary anon/authenticated CRUD in the effective-privilege probe. Do not blindly enable RLS on Supabase-managed internal tables; resolve ownership, API exposure and grants before any action.
+- The checked-in candidate `CANDIDATE_20260919_rls_authorization.sql` is **not safe to apply unchanged**: it references tables absent from the live schema (`evidence_objects`, `document_artifacts`, `civic_case_audit`), names an identity role that differs from the live `janavani_identity_link_runtime`, and does not cover `telegram_update_inbox` or `external_identity_pairings`.
+- No SQL, RLS, ACL, role, schema, migration ledger or data change was performed.
+
+### Remaining P0 release gates
+1. **Trusted identity in deployed runtime:** actual upstream assertion issuer, signing keys/rotation, shared Redis replay/session store, cross-instance restart and expiry/revocation.
+2. **Database authorization:** recover the two missing applied migration sources, verify the real LOGIN/NOLOGIN runtime role graph and transaction-local principal binding; design table-specific RLS and default privileges; test owner A/owner B/anonymous/delegate using isolated staging and non-owner NOBYPASSRLS roles. Do not apply the existing candidate file.
+3. **Citizen content safety/recovery:** canonical contract remains device-first and forbids a general Janavani repository of raw personal/sensitive citizen content. Current IndexedDB draft vault is not encrypted by Janavani; account scope is only a namespace. Resolve a threat-modelled device encryption, export/recovery and shared-device/logout policy without storing the key beside ciphertext or inventing an unapproved server-side personal-data vault.
+4. **Case-bound review recovery:** temporary server review/draft providers can be lost on restart. Define an explicit device-local continuation/recovery model consistent with the no-personal-data-repository contract, then test browser reopen, expiry, restart and user isolation.
+5. **Citizen-controlled delivery:** prove no reachable authority-side delivery transport in current mode; preparation consent, review, exact revision approval and citizen download remain separate states.
+6. **Telegram production acceptance:** worker supervision is now code/test-verified in candidate CI, but production Railway is still sleeping on the divergent infrastructure branch. Before any cutover, prove the deployed SHA, webhook secret/config, durable inbox DB/encryption, crash/replay, retry/dead-letter, bounded shutdown, cold start and Telegram↔WebApp continuity on one selected host only.
+7. **Release governance:** active `main` ruleset ID `25706799` still requires zero approving reviews and does not dismiss stale approvals, require last-push approval or resolved threads, or enforce strict status-check freshness. Repository administration must correct this gap. The connected GitHub tool supports reading, not updating, this ruleset.
+
+### Next two actions
+1. Work through the identity/ACL/RLS and device-local content-recovery contracts in isolated staging; recover applied migration provenance and produce a table-by-table access matrix before generating any SQL.
+2. Keep the current worker-recovery fix in PR #226 Draft, obtain independent review and separately certify the production webhook runtime before considering any cutover.
+
+**Status: exact-head candidate CI and preview acceptance PASS; live production readiness remains NOT READY.**

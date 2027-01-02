@@ -1,3 +1,7 @@
+> ARCHIVED — 31 December 2026
+>
+> Historical Web prototype material only. This guide is not current citizen guidance and must not be served by the active product. In particular, its broad statements about legal duties attached to RPAD/Speed Post filing were not verified across jurisdictions and must not be relied upon. Current document delivery is governed by the citizen-controlled delivery contract and current authoritative sources.
+
 # 🏛️ Citizen Onboarding: How to File Official Physical Post Complaints
 
 In the Indian administrative grid, filing petitions via **Physical Registered Post with Acknowledgement Due (RPAD)** or **Speed Post** is a legally recognized way to engage with public bodies. Under municipal codes across South India and North East India, government offices are legally required to accept, log, and respond to these physical filings.

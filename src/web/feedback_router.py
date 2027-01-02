@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 import os
+from threading import Lock
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Security
+from fastapi import APIRouter, Depends, HTTPException, Request, Security
 from fastapi.security.api_key import APIKeyHeader
 
 from src.capabilities.accountability_feedback import AccountabilityFeedbackCapability
@@ -26,18 +27,33 @@ def verify_client_token(token: str = Security(INTERFACE_API_KEY_HEADER)) -> str:
     return token
 
 
-def _capability() -> AccountabilityFeedbackCapability:
-    return AccountabilityFeedbackCapability(create_accountability_feedback_repository())
+# One capability/repository instance per FastAPI process, shared by its requests.
+_CAPABILITY_LOCK = Lock()
+
+
+def _capability(request: Request) -> AccountabilityFeedbackCapability:
+    capability = getattr(request.app.state, "accountability_feedback_capability", None)
+    if capability is not None:
+        return capability
+    with _CAPABILITY_LOCK:
+        capability = getattr(request.app.state, "accountability_feedback_capability", None)
+        if capability is None:
+            capability = AccountabilityFeedbackCapability(
+                create_accountability_feedback_repository()
+            )
+            request.app.state.accountability_feedback_capability = capability
+    return capability
 
 
 @router.post("/submit", response_model=dict[str, Any])
-async def submit_anonymous_office_rating(
+async def submit_office_feedback(
     payload: OfficeFeedbackSchema,
     token: str = Security(verify_client_token),
+    capability: AccountabilityFeedbackCapability = Depends(_capability),
 ) -> dict[str, Any]:
     """Accept citizen experience reviews through the canonical capability."""
     del token
-    feedback = _capability().record(
+    feedback = capability.record(
         office_id=payload.office_id,
         department_name=payload.department_name,
         rating=payload.service_rating,
@@ -45,7 +61,7 @@ async def submit_anonymous_office_rating(
         source_channel="web",
     )
     return {
-        "status": "FEEDBACK_ACCEPTED_ANONYMOUSLY",
+        "status": "FEEDBACK_ACCEPTED",
         "feedback_id": feedback.feedback_id,
         "office_targeted": feedback.office_id,
     }
@@ -55,10 +71,11 @@ async def submit_anonymous_office_rating(
 async def fetch_office_performance_summary(
     office_id: str,
     token: str = Security(verify_client_token),
+    capability: AccountabilityFeedbackCapability = Depends(_capability),
 ) -> dict[str, Any]:
-    """Expose canonical feedback records through the provider-neutral repository."""
+    """Return aggregate counts only; individual narratives are not public summary data."""
     del token
-    records = _capability().list_for_office(office_id)
+    records = capability.list_for_office(office_id)
     return {
         "office_id": office_id,
         "aggregate_telemetry": {
@@ -68,12 +85,4 @@ async def fetch_office_performance_summary(
                 for rating in range(1, 6)
             },
         },
-        "recent_sanitized_comments": [
-            {
-                "rating_given": record.rating,
-                "comment_body": record.issue,
-                "recorded_at": record.submitted_at,
-            }
-            for record in records[-50:]
-        ],
     }

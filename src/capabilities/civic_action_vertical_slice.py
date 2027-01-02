@@ -10,6 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from src.capabilities.civic_action_capability import CivicActionCapability
+from src.capabilities.letter_drafting import LetterDraftRequest, LetterDraftingCapability
 from src.capabilities.civic_case import CivicCaseCapability, CivicCaseResult
 from src.capabilities.document_review import DocumentReviewCapability, DocumentReviewRequest
 from src.capabilities.evidence import EvidenceCapability
@@ -40,6 +41,7 @@ class CivicActionVerticalSliceDependencies:
     civic_action_capability: CivicActionCapability
     evidence_capability: EvidenceCapability
     document_review_capability: DocumentReviewCapability
+    letter_drafting_capability: LetterDraftingCapability
     responsibility_capability: ResponsibilityCapability
     obligation_capability: ObligationCapability
     external_channel_capability: ExternalChannelCapability
@@ -132,22 +134,37 @@ class CivicActionVerticalSlice:
             source_channel=source_channel or "shared",
         )
 
-    def add_consent(self, case_id: str, consent_id: str, *, identity: IdentityContext) -> CivicCaseResult:
-        """Attach a previously recorded consent through the canonical Case boundary."""
-        return self._deps.case_capability.add_consent(case_id, consent_id, identity=identity)
-
-    def prepare_document(self, case_id: str, *, identity: IdentityContext, document_id=None):
-        draft = self._documents.prepare(case_id, identity=identity, document_id=document_id)
+    def prepare_document(
+        self,
+        case_id: str,
+        *,
+        identity: IdentityContext,
+        document_id=None,
+        draft_request: LetterDraftRequest | None = None,
+    ):
+        draft = self._documents.prepare(
+            case_id,
+            identity=identity,
+            document_id=document_id,
+            draft_request=draft_request,
+        )
         return PreparedDocument(case_id=case_id, document_id=draft.document_id, draft=draft)
 
     def review_document(self, request: DocumentReviewRequest, *, identity: IdentityContext):
         return self._documents.review(request, identity=identity)
 
-    def start_review(self, case_id: str, *, identity: IdentityContext):
-        return self._documents.start_review(case_id, identity=identity)
+    def start_review(self, case_id: str, *, identity: IdentityContext, subject: str | None = None, narrative: str | None = None):
+        return self._documents.start_review(case_id, identity=identity, subject=subject, narrative=narrative)
 
-    def approve(self, case_id: str, *, identity: IdentityContext):
-        return self._documents.approve(case_id, identity=identity)
+    def approve(self, case_id: str, *, identity: IdentityContext, source_ref: str,
+                explicit_user_approval: bool = False, subject: str | None = None,
+                narrative: str | None = None, expected_case_version: int | None = None):
+        return self._documents.approve(
+            case_id, identity=identity, source_ref=source_ref,
+            explicit_user_approval=explicit_user_approval,
+            subject=subject, narrative=narrative,
+            expected_case_version=expected_case_version,
+        )
 
     def generate_artifact(self, document_id: str, *, identity: IdentityContext, case_id=None,
                           document_format=None, output_dir=None):
@@ -160,13 +177,3 @@ class CivicActionVerticalSlice:
         """Open a citizen-owned generated artifact for download only."""
         return self._documents.open_artifact(artifact_id, case_id=case_id, identity=identity)
 
-    def prepare_delivery_package(
-        self, case_id: str, *, identity: IdentityContext, document_types=("petition",),
-        formats=("pdf", "docx"),
-    ):
-        """Prepare downloadable citizen-owned documents; never transmit them."""
-        from src.documents.document_contract import DocumentFormat
-        selected = tuple(DocumentFormat(value) for value in formats)
-        return self._documents.generate_package(
-            case_id, identity=identity, document_types=tuple(document_types), formats=selected
-        )
