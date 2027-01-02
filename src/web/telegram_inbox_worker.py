@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from typing import Any
 
 from telegram import Update
@@ -11,6 +12,7 @@ from telegram.ext import Application
 from src.storage.repositories.postgres_telegram_inbox import PostgresTelegramInbox
 
 logger = logging.getLogger(__name__)
+MAX_CONSECUTIVE_CLAIM_FAILURES = 5
 
 
 async def _renew_lease(inbox: PostgresTelegramInbox, update_id: int, attempts: int) -> None:
@@ -33,7 +35,11 @@ async def _renew_lease(inbox: PostgresTelegramInbox, update_id: int, attempts: i
 
 
 async def run_inbox_worker(
-    application: Application, inbox: PostgresTelegramInbox, *, poll_seconds: float = 0.5
+    application: Application,
+    inbox: PostgresTelegramInbox,
+    *,
+    poll_seconds: float = 0.5,
+    on_inbox_available: Callable[[], None] | None = None,
 ) -> None:
     """Process encrypted Telegram updates and survive transient inbox-claim failures."""
     failed_updates: set[int] = set()
@@ -60,7 +66,15 @@ async def run_inbox_worker(
                 # A transient database error must not terminate the durable inbox
                 # worker. Retry with capped exponential backoff and never log DSNs,
                 # payloads, or exception messages that could contain secrets.
-                claim_failures = min(claim_failures + 1, 7)
+                claim_failures += 1
+                if claim_failures >= MAX_CONSECUTIVE_CLAIM_FAILURES:
+                    logger.error(
+                        "Telegram inbox unavailable after %s consecutive claim failures; "
+                        "yielding worker to lifecycle supervisor error_type=%s",
+                        claim_failures,
+                        type(exc).__name__,
+                    )
+                    raise RuntimeError("telegram_inbox_unavailable") from exc
                 retry_delay = min(max(poll_seconds, 0.5) * (2 ** (claim_failures - 1)), 30.0)
                 logger.error(
                     "Telegram inbox claim failed; retrying in %.1fs error_type=%s",
@@ -70,6 +84,10 @@ async def run_inbox_worker(
                 await asyncio.sleep(retry_delay)
                 continue
             claim_failures = 0
+            # A successful claim (including an empty queue) proves the inbox
+            # database is reachable. Do not advertise readiness before this point.
+            if on_inbox_available is not None:
+                on_inbox_available()
             if item is None:
                 await asyncio.sleep(poll_seconds)
                 continue
