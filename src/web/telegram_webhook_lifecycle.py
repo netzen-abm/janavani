@@ -90,7 +90,7 @@ def watch_worker_exit(app: Any, worker: asyncio.Task[Any]) -> None:
 async def start_webhook_runtime(
     app: Any, *, bot_app: Any, inbox: Any, webhook_url: str, secret: str
 ) -> None:
-    """Keep ingress retryable until migration, bot setup and worker startup succeed."""
+    """Register the webhook; the supervisor exposes readiness only while the worker runs."""
     delay = STARTUP_RETRY_INITIAL_SECONDS
     while True:
         try:
