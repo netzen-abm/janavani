@@ -27,15 +27,62 @@ async def stop_task(task: asyncio.Task[Any] | None, *, purpose: str = "inbox shu
         logger.error("Telegram %s failure type=%s", purpose, type(exc).__name__)
 
 
+async def supervise_inbox_worker(app: Any, bot_app: Any, inbox: Any) -> None:
+    """Restart an unexpectedly stopped inbox worker; ingress is ready only while it runs."""
+    delay = STARTUP_RETRY_INITIAL_SECONDS
+    loop = asyncio.get_running_loop()
+
+    while True:
+        worker = asyncio.create_task(run_inbox_worker(bot_app, inbox))
+        started_at = loop.time()
+        reason = "normal_exit"
+        try:
+            # Give the child one turn so an immediate startup failure is not
+            # advertised as a ready ingress runtime.
+            await asyncio.sleep(0)
+            if worker.done():
+                if worker.cancelled():
+                    reason = "CancelledError"
+                else:
+                    failure = worker.exception()
+                    reason = type(failure).__name__ if failure is not None else "normal_exit"
+            else:
+                app.state.runtime_ready = True
+                await worker
+                reason = "normal_exit"
+        except asyncio.CancelledError:
+            if asyncio.current_task() is not None and asyncio.current_task().cancelling():
+                raise
+            reason = "CancelledError"
+        except Exception as exc:
+            reason = type(exc).__name__
+        finally:
+            app.state.runtime_ready = False
+            if not worker.done():
+                worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
+
+        uptime = loop.time() - started_at
+        if uptime >= 60:
+            delay = STARTUP_RETRY_INITIAL_SECONDS
+        logger.error(
+            "Telegram inbox worker stopped; restarting in %.1fs reason=%s",
+            delay,
+            reason,
+        )
+        await asyncio.sleep(delay)
+        delay = min(delay * 2, STARTUP_RETRY_MAX_SECONDS)
+
+
 def watch_worker_exit(app: Any, worker: asyncio.Task[Any]) -> None:
-    """Stop accepting new deliveries if the inbox worker unexpectedly exits."""
+    """Fail readiness if the inbox lifecycle supervisor unexpectedly exits."""
     def mark_unready(task: asyncio.Task[Any]) -> None:
         if task.cancelled():
             return
         error = task.exception()
         app.state.runtime_ready = False
         reason = type(error).__name__ if error is not None else "normal_exit"
-        logger.error("Telegram inbox worker exited unexpectedly reason=%s", reason)
+        logger.error("Telegram inbox worker supervisor exited unexpectedly reason=%s", reason)
 
     worker.add_done_callback(mark_unready)
 
@@ -63,10 +110,11 @@ async def start_webhook_runtime(
                 drop_pending_updates=False,
             )
             _start_ephemeral_issue_cleanup(bot_app)
-            app.state.inbox_worker = asyncio.create_task(run_inbox_worker(bot_app, inbox))
+            app.state.inbox_worker = asyncio.create_task(
+                supervise_inbox_worker(app, bot_app, inbox)
+            )
             watch_worker_exit(app, app.state.inbox_worker)
-            app.state.runtime_ready = True
-            logger.info("Telegram webhook runtime ready")
+            logger.info("Telegram webhook inbox supervisor started")
             return
         except asyncio.CancelledError:
             raise
