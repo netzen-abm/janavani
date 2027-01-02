@@ -6,6 +6,8 @@ import threading
 import time
 from types import SimpleNamespace
 
+import pytest
+
 from src.web.telegram_inbox_worker import run_inbox_worker
 
 
@@ -76,10 +78,16 @@ def test_webhook_inbox_worker_recovers_from_transient_database_outage_without_du
     }
     inbox = TransientOutageInbox(update_id, payload)
     application = ApplicationHarness()
+    inbox_available = threading.Event()
 
     async def run_worker_until_processed():
         worker = asyncio.create_task(
-            run_inbox_worker(application, inbox, poll_seconds=0.01)
+            run_inbox_worker(
+                application,
+                inbox,
+                poll_seconds=0.01,
+                on_inbox_available=inbox_available.set,
+            )
         )
         try:
             completed = await asyncio.to_thread(inbox.done.wait, 5)
@@ -95,7 +103,38 @@ def test_webhook_inbox_worker_recovers_from_transient_database_outage_without_du
     asyncio.run(run_worker_until_processed())
 
     assert inbox.claim_calls >= 3, "worker did not retry after its transient database outage"
+    assert inbox_available.is_set(), "worker did not report readiness after a successful claim"
     assert application.processed_updates == [update_id]
     assert inbox.processed == [(update_id, 1)]
     assert inbox.retry_calls == []
     assert application._error_handlers == []
+
+
+
+def test_inbox_worker_yields_after_sustained_claim_outage(monkeypatch):
+    import src.web.telegram_inbox_worker as worker_module
+
+    class UnavailableInbox:
+        def __init__(self):
+            self.claim_calls = 0
+
+        def claim_next(self):
+            self.claim_calls += 1
+            raise OSError("synthetic database outage with private connection detail")
+
+    inbox = UnavailableInbox()
+    inbox_available = threading.Event()
+    monkeypatch.setattr(worker_module, "MAX_CONSECUTIVE_CLAIM_FAILURES", 2)
+
+    async def exercise():
+        with pytest.raises(RuntimeError, match="telegram_inbox_unavailable"):
+            await worker_module.run_inbox_worker(
+                ApplicationHarness(),
+                inbox,
+                on_inbox_available=inbox_available.set,
+            )
+
+    asyncio.run(exercise())
+
+    assert inbox.claim_calls == 2
+    assert not inbox_available.is_set()
