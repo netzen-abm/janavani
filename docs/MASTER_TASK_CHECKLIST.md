@@ -11,6 +11,62 @@
 
 > **Completion rule:** A task is not COMPLETE merely because code or documentation exists. Engineering completion requires implementation, tests, repository verification, security/privacy review where applicable, functional verification, and evidence. Design completion is explicitly labelled DESIGN COMPLETE and must not be confused with implementation completion.
 
+
+## 0G. CURRENT EXECUTION CHECKPOINT — 02 JANUARY 2027 (REVERIFIED)
+
+**Purpose:** This checkpoint supersedes live repository, candidate, review and deployment facts in 0F. Earlier entries remain historical records. This update is documentation-only and is not a production release approval.
+
+### Repository and branch governance
+- Default branch: `main`, head `ff3600670065bd5af6008a6edaab22bf20fb9392`.
+- Candidate branch: `feat/canonical-civic-action-vertical-slice`, pre-documentation-update head `bdff4f6c814fe2fe6f346cd2cc33e93e0610dede`.
+- PR [#226](https://github.com/netzen-abm/janavani/pull/226): OPEN / DRAFT / UNMERGED, base `main`, 568 commits ahead, 221 changed files, +17,026 / -2,234. GitHub's compare endpoint reports the candidate is 568 commits ahead and 0 behind; GitHub mergeability is not release approval.
+- Exactly eight physical branch refs were re-queried:
+  1. `main`
+  2. `integration/canonical-platform`
+  3. `feat/canonical-case-kernel`
+  4. `feat/canonical-civic-action-vertical-slice`
+  5. `feat/canonical-sos-contract`
+  6. `feat/capability-scoped-consent-agent-enforcement`
+  7. `audit/postgres-provider-production-gates`
+  8. `chore/ecosystem-shared-capability-infrastructure`
+- All five PR #226 inline review threads are resolved. This is a correction to 0F: the Render manifest thread is also resolved as a code-review thread; its underlying production persistence/runtime acceptance gate remains open.
+- All recorded PR review submissions are `COMMENTED`; there are **zero independent APPROVED reviews**. Keep PR #226 Draft.
+- Exact-head push workflows and PR workflows were green on the pre-documentation-update head `bdff4f6...`: push CI and preview acceptance; PR CI, Architecture Guard, Dependency Review, Decentralized Capability Verification, Docker, Security CI and preview acceptance. This documentation commit changes the candidate SHA and requires its own fresh workflow evidence. Do not transfer pre-update checks to the new SHA.
+
+### GitHub release-governance control gap
+- Active `main` ruleset ID `25706799` currently requires **zero approving reviews**; stale approvals are not dismissed; last-push approval and review-thread resolution are not required; status-check freshness is not strict.
+- Its required contexts are currently `Secret Leak Check`, `Python Lint & Test` and `Rust Compilation & Clippy`.
+- This does not enforce the project's written independent-review requirement. Repository administration must update the ruleset to require at least one independent approval, dismiss stale approvals, require approval of the latest push, require resolved review threads and enable strict required-status-check freshness. Confirm the correct current CI context names before saving.
+- The connected GitHub integration used for this audit exposes ruleset reads but no ruleset update action. No ruleset change was made. Do not represent this administrative control gap as fixed until a fresh GET of the ruleset proves the new settings.
+
+### Candidate verification and duplication
+- The pre-update exact candidate workflows are green as listed above. A fresh run must verify the documentation-only candidate commit before its status is described as green.
+- The prior exact-tree audit for candidate `bdff4f6...` recorded 1,149 tree entries / 1,005 blobs and five exact-blob duplicate groups. The groups consisted of archived/current copied assets, newline-only or empty placeholders/package markers, and identical archived legacy files. No duplicate non-empty active executable implementation body was established by that exact-blob scan; semantic duplication was not ruled out.
+- Do not delete package markers, empty placeholders or archived copies solely because their blobs match. Verify imports, package discovery, history and archive provenance first.
+- PR #203 (`integration/canonical-platform`) and PR #204 (`chore/ecosystem-shared-capability-infrastructure`) remain divergent from this candidate. Do not merge either wholesale; selectively extract only unique, verified and still-needed changes.
+
+### Production-versus-preview truth
+- Render production service `JanaVani` still tracks `main` at `ff360067...` and runs the canonical API. Its directly listed environment-key names are `SUPABASE_URL` and `SUPABASE_ANON_KEY`; linked environment groups may not be included in that listing.
+- Separate Render preview services exist for API, Dynamic Web and WebApp on `feat/canonical-civic-action-vertical-slice`. They are previews, not production citizen-facing services.
+- Railway's `janavani-telegram-webhook` service still tracks `chore/ecosystem-shared-capability-infrastructure` and its latest deployment is `SLEEPING`; the separate `telegram-bot` service tracks `main` and is also `SLEEPING`. No Railway volume or bucket was present in the inspected production environment.
+- Candidate `src/bot_telegram.py` fails closed against the legacy polling launcher. Main still contains `run_polling(drop_pending_updates=True)` and a Render worker declaration that invokes it. Do not sync/deploy the current main Blueprint or launch that worker. Webhook remains the only approved Telegram Bot API update transport.
+
+### P0 release gates — unchanged and still open
+1. **Trusted identity/session:** verify the actual upstream issuer, signing/claims, Redis replay store, session expiry/revocation and cross-instance behaviour (#238, #209).
+2. **PostgreSQL authorization:** reconcile migration history, default ACLs, excess privileges and table-specific RLS; prove owner A/owner B/anonymous/delegated access in isolated staging (#242, #211). The active Supabase audit found 11 application tables without RLS policies; direct checks did not show ordinary CRUD access for `anon` or `authenticated`. Do not overstate this as proven public data disclosure. Excess `TRUNCATE`, `REFERENCES` and `TRIGGER` grants on `external_identity_pairings` remain a concrete ACL defect.
+3. **Private-content recoverability:** approve either an accurately disclosed local-first workflow or explicit encrypted, owner-scoped durable storage with retention/deletion and restart/backup recovery (#212).
+4. **Citizen-controlled lifecycle:** prove consent, review, exact-revision approval and external delivery are separate. Trace all reachability to `SubmissionCapability`; current product mode must not invoke authority-side delivery (#244, #249).
+5. **WebApp acceptance:** prove authenticated issue intake → preparation consent → canonical draft → review → approval of the exact artefact → PDF/DOCX download → owner-scoped retrieval after restart (#209).
+6. **Telegram acceptance:** prove webhook secret validation, encrypted durable acceptance before HTTP 202, idempotency, post-commit replay safety, restart/lease/retry/dead-letter, bounded shutdown and content-free logging on an independent runtime (#228, #210, #217, #219).
+7. **Independent release review:** obtain an independent APPROVED review on the exact current PR head; do not promote on preview CI alone.
+
+### Current next actions
+1. Complete the documentation-only candidate update, refresh PR #226 metadata and issue #207 with the exact new SHA, and obtain a fresh exact-head workflow result.
+2. Have a repository administrator close the ruleset approval gap, then establish isolated staging for identity, PostgreSQL policy, content recovery and full WebApp acceptance. Keep production services, database, secrets and webhook registration unchanged until the acceptance evidence is approved.
+
+**Status: source candidate remains under review; production release is NOT READY.**
+
+
 ## 0F. CURRENT RELEASE-READINESS CHECKPOINT — 02 JANUARY 2027
 
 **Purpose:** Supersede stale live-state figures in earlier checkpoints while preserving their historical record. This is a controlled execution checkpoint, not production approval.
