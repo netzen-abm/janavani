@@ -33,7 +33,15 @@ async def supervise_inbox_worker(app: Any, bot_app: Any, inbox: Any) -> None:
     loop = asyncio.get_running_loop()
 
     while True:
-        worker = asyncio.create_task(run_inbox_worker(bot_app, inbox))
+        # Readiness is tied to a successful inbox claim, not merely a live task.
+        app.state.runtime_ready = False
+        worker = asyncio.create_task(
+            run_inbox_worker(
+                bot_app,
+                inbox,
+                on_inbox_available=lambda: setattr(app.state, "runtime_ready", True),
+            )
+        )
         started_at = loop.time()
         reason = "normal_exit"
         try:
@@ -47,7 +55,7 @@ async def supervise_inbox_worker(app: Any, bot_app: Any, inbox: Any) -> None:
                     failure = worker.exception()
                     reason = type(failure).__name__ if failure is not None else "normal_exit"
             else:
-                app.state.runtime_ready = True
+                # run_inbox_worker marks readiness only after claim_next succeeds.
                 await worker
                 reason = "normal_exit"
         except asyncio.CancelledError:
