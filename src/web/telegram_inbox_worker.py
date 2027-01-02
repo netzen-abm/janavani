@@ -40,6 +40,7 @@ async def run_inbox_worker(
     *,
     poll_seconds: float = 0.5,
     on_inbox_available: Callable[[], None] | None = None,
+    on_inbox_unavailable: Callable[[], None] | None = None,
 ) -> None:
     """Process encrypted Telegram updates and survive transient inbox-claim failures."""
     failed_updates: set[int] = set()
@@ -63,6 +64,9 @@ async def run_inbox_worker(
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
+                # Readiness must follow actual inbox reachability, not task liveness.
+                if on_inbox_unavailable is not None:
+                    on_inbox_unavailable()
                 # A transient database error must not terminate the durable inbox
                 # worker. Retry with capped exponential backoff and never log DSNs,
                 # payloads, or exception messages that could contain secrets.
