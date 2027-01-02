@@ -277,25 +277,70 @@ def test_production_startup_retries_database_and_keeps_ingress_unready(monkeypat
     assert application.shutdown.await_count == 1
 
 
-def test_unexpected_inbox_worker_exit_marks_runtime_unready(caplog):
+def test_inbox_worker_supervisor_restarts_after_unexpected_exit(monkeypatch, caplog):
+    from types import SimpleNamespace
+
+    from src.web import telegram_webhook_lifecycle as lifecycle_module
+
+    attempts = 0
+    second_worker_started = asyncio.Event()
+
+    async def worker(_application, _inbox):
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise OSError("synthetic database outage with sensitive details")
+        second_worker_started.set()
+        await asyncio.Future()
+
+    monkeypatch.setattr(lifecycle_module, "run_inbox_worker", worker)
+    monkeypatch.setattr(lifecycle_module, "STARTUP_RETRY_INITIAL_SECONDS", 0.01)
+    monkeypatch.setattr(lifecycle_module, "STARTUP_RETRY_MAX_SECONDS", 0.02)
+
+    async def exercise():
+        app = SimpleNamespace(state=SimpleNamespace(runtime_ready=False))
+        supervisor = asyncio.create_task(
+            lifecycle_module.supervise_inbox_worker(app, MagicMock(), MagicMock())
+        )
+        await asyncio.wait_for(second_worker_started.wait(), timeout=2)
+
+        deadline = asyncio.get_running_loop().time() + 1
+        while not app.state.runtime_ready and asyncio.get_running_loop().time() < deadline:
+            await asyncio.sleep(0)
+
+        assert attempts == 2
+        assert app.state.runtime_ready is True
+
+        supervisor.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await supervisor
+        assert app.state.runtime_ready is False
+
+    asyncio.run(exercise())
+
+    assert "Telegram inbox worker stopped; restarting" in caplog.text
+    assert "sensitive details" not in caplog.text
+
+
+def test_unexpected_supervisor_exit_marks_runtime_unready(caplog):
     from types import SimpleNamespace
 
     from src.web.telegram_webhook_lifecycle import watch_worker_exit
 
     app = SimpleNamespace(state=SimpleNamespace(runtime_ready=True))
 
-    async def failed_worker():
-        raise OSError("synthetic database failure with sensitive connection details")
+    async def failed_supervisor():
+        raise OSError("synthetic lifecycle failure with sensitive connection details")
 
     async def exercise():
-        worker = asyncio.create_task(failed_worker())
-        watch_worker_exit(app, worker)
-        result = await asyncio.gather(worker, return_exceptions=True)
+        supervisor = asyncio.create_task(failed_supervisor())
+        watch_worker_exit(app, supervisor)
+        result = await asyncio.gather(supervisor, return_exceptions=True)
         await asyncio.sleep(0)
         assert isinstance(result[0], OSError)
 
     asyncio.run(exercise())
 
     assert app.state.runtime_ready is False
-    assert "Telegram inbox worker exited unexpectedly reason=OSError" in caplog.text
+    assert "Telegram inbox worker supervisor exited unexpectedly reason=OSError" in caplog.text
     assert "sensitive connection details" not in caplog.text
