@@ -1157,3 +1157,60 @@ Green static analysis or CI alone is not production certification. Production re
 
 **Status: candidate preview proof improved; production release is NOT READY.**
 
+
+
+## 0H. TELEGRAM INBOX WORKER RECOVERY — EXACT-HEAD ACCEPTANCE — 02 JANUARY 2027
+
+**Scope:** A narrowly bounded reliability correction to the existing webhook lifecycle. No new runtime surface, transport, database table, provider, abstraction layer or feature branch.
+
+### Verified defect and correction
+- Prior behaviour marked webhook readiness false when the long-running Telegram inbox worker unexpectedly exited, but did not restart that worker in-process. The durable inbox could retain accepted updates without a live consumer until the service itself restarted.
+- Updated the existing `src/web/telegram_webhook_lifecycle.py` to supervise the existing `run_inbox_worker` task.
+- The supervisor restarts an unexpectedly exited worker using the existing bounded retry constants; delay increases to the existing 30-second ceiling and resets after a sustained run.
+- Readiness remains false during retry backoff and becomes true only while the child worker is running.
+- Shutdown cancels the supervisor and child worker cleanly. Logs record the exception type only, not exception text, payloads, connection strings or secrets.
+- Webhook setup remains the sole Bot API ingress. Existing `drop_pending_updates=False` is preserved. No call to Telegram `getUpdates` or `run_polling` was introduced.
+- Updated the existing `tests/test_telegram_webhook_runtime.py` with recovery, readiness and cancellation regression coverage.
+- Files changed by this correction: two existing source/test files. No new files were created.
+
+### Exact code-bearing candidate and workflow evidence
+- Exact code-bearing head: `adbcf86a597a1131dc15609b096d24d401d29eea`.
+- PR #226 remains OPEN / DRAFT / UNMERGED, base `main`, 572 commits, 221 changed files.
+- Physical repository refs re-queried: exactly eight approved branch roles; no branch was created, deleted, force-moved or merged.
+- Push CI: **PASS** — Python Lint & Test, Rust Compilation & Clippy, branch-budget.
+- Exact canonical suite: **757 passed, 7 warnings**. The new `test_inbox_worker_supervisor_restarts_after_unexpected_exit` and `test_unexpected_supervisor_exit_marks_runtime_unready` both passed.
+- Python CI also completed the ephemeral PostgreSQL RLS isolation, backup/restore and restart-durability gates. These are CI-owned disposable database tests, not proof that the live Supabase project is repaired.
+- Push Preview Deployment Acceptance: **PASS**, including webhook contract, encrypted inbox/replay and deployed API/WebApp/Dynamic Web candidate acceptance.
+- PR CI: **PASS** — Python Lint & Test, Rust Compilation & Clippy, branch-budget.
+- PR Preview Deployment Acceptance, Security CI, Architecture Guard, Dependency Review, Docker and Decentralized Capability Verification: **PASS**.
+- All five PR #226 inline review threads are resolved; independent APPROVED reviews remain zero. Keep PR #226 Draft.
+
+### Live infrastructure recheck — read-only
+- Render production service `JanaVani` continues to track `main`; no managed Render PostgreSQL or Key Value instance was found in the workspace. The three candidate surfaces remain preview services.
+- Railway production still contains the two existing Telegram services. `janavani-telegram-webhook` tracks `chore/ecosystem-shared-capability-infrastructure`; `telegram-bot` tracks `main`. Both latest deployments are **SLEEPING**. No Railway volume, bucket or pending configuration patch was present.
+- No Render deploy/Blueprint sync, Railway source switch/restart/wake, Telegram webhook registration, polling activation, DB migration, ACL/RLS change, secret update or paid resource provisioning occurred.
+
+### Live Supabase security and migration gate — read-only
+- Janavani Supabase project `sysiblufgixbqqsdbywn` is ACTIVE_HEALTHY, PostgreSQL 17.6.1.155, ap-south-1.
+- The live migration ledger still contains ten applied migrations (through `20261026093756`).
+- In `public`, the 11 Janavani application tables remain RLS-disabled with zero policies. A direct effective-privilege query found no ordinary SELECT/INSERT/UPDATE/DELETE privileges for `anon` or `authenticated` on these 11 tables. Do **not** describe this as proof of public CRUD/data disclosure.
+- `external_identity_pairings` still carries unnecessary effective `TRUNCATE`, `REFERENCES` and `TRIGGER` privileges for `anon` and `service_role`; this is a concrete ACL issue requiring a reviewed forward-only migration.
+- Current row counts, without selecting content: 31 `telegram_update_inbox` receipts; zero rows in the other ten application tables.
+- Wider non-system schema inventory found additional RLS-disabled Supabase-managed `auth`, `realtime`, `vault` and migration metadata tables. Most of those showed no ordinary anon/authenticated CRUD in the effective-privilege probe. Do not blindly enable RLS on Supabase-managed internal tables; resolve ownership, API exposure and grants before any action.
+- The checked-in candidate `CANDIDATE_20260919_rls_authorization.sql` is **not safe to apply unchanged**: it references tables absent from the live schema (`evidence_objects`, `document_artifacts`, `civic_case_audit`), names an identity role that differs from the live `janavani_identity_link_runtime`, and does not cover `telegram_update_inbox` or `external_identity_pairings`.
+- No SQL, RLS, ACL, role, schema, migration ledger or data change was performed.
+
+### Remaining P0 release gates
+1. **Trusted identity in deployed runtime:** actual upstream assertion issuer, signing keys/rotation, shared Redis replay/session store, cross-instance restart and expiry/revocation.
+2. **Database authorization:** recover the two missing applied migration sources, verify the real LOGIN/NOLOGIN runtime role graph and transaction-local principal binding; design table-specific RLS and default privileges; test owner A/owner B/anonymous/delegate using isolated staging and non-owner NOBYPASSRLS roles. Do not apply the existing candidate file.
+3. **Citizen content safety/recovery:** canonical contract remains device-first and forbids a general Janavani repository of raw personal/sensitive citizen content. Current IndexedDB draft vault is not encrypted by Janavani; account scope is only a namespace. Resolve a threat-modelled device encryption, export/recovery and shared-device/logout policy without storing the key beside ciphertext or inventing an unapproved server-side personal-data vault.
+4. **Case-bound review recovery:** temporary server review/draft providers can be lost on restart. Define an explicit device-local continuation/recovery model consistent with the no-personal-data-repository contract, then test browser reopen, expiry, restart and user isolation.
+5. **Citizen-controlled delivery:** prove no reachable authority-side delivery transport in current mode; preparation consent, review, exact revision approval and citizen download remain separate states.
+6. **Telegram production acceptance:** worker supervision is now code/test-verified in candidate CI, but production Railway is still sleeping on the divergent infrastructure branch. Before any cutover, prove the deployed SHA, webhook secret/config, durable inbox DB/encryption, crash/replay, retry/dead-letter, bounded shutdown, cold start and Telegram↔WebApp continuity on one selected host only.
+7. **Release governance:** active `main` ruleset ID `25706799` still requires zero approving reviews and does not dismiss stale approvals, require last-push approval or resolved threads, or enforce strict status-check freshness. Repository administration must correct this gap. The connected GitHub tool supports reading, not updating, this ruleset.
+
+### Next two actions
+1. Work through the identity/ACL/RLS and device-local content-recovery contracts in isolated staging; recover applied migration provenance and produce a table-by-table access matrix before generating any SQL.
+2. Keep the current worker-recovery fix in PR #226 Draft, obtain independent review and separately certify the production webhook runtime before considering any cutover.
+
+**Status: exact-head candidate CI and preview acceptance PASS; live production readiness remains NOT READY.**
