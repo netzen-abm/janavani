@@ -11,6 +11,117 @@
 
 > **Completion rule:** A task is not COMPLETE merely because code or documentation exists. Engineering completion requires implementation, tests, repository verification, security/privacy review where applicable, functional verification, and evidence. Design completion is explicitly labelled DESIGN COMPLETE and must not be confused with implementation completion.
 
+## 0F. CURRENT RELEASE-READINESS CHECKPOINT — 02 JANUARY 2027
+
+**Purpose:** Supersede stale live-state figures in earlier checkpoints while preserving their historical record. This is a controlled execution checkpoint, not production approval.
+
+### Exact repository state — reverified before this update
+- Default branch: `main`.
+- `main` head: `ff3600670065bd5af6008a6edaab22bf20fb9392`.
+- Current integration candidate: `feat/canonical-civic-action-vertical-slice` at `1aa3e81126b24a4095c71625f801a2c4eaaa2b4b`.
+- PR [#226](https://github.com/netzen-abm/janavani/pull/226) is OPEN / DRAFT / UNMERGED, base `main`, 221 changed files and 567 commits ahead. GitHub reports it mergeable, but mergeability is not release approval.
+- Exactly **eight physical branch refs** were queried immediately before this documentation update. No branch was created, deleted, force-moved or merged.
+- Exact-head push workflows passed: CI and Preview Deployment Acceptance. Exact-head pull-request workflows passed: CI, Architecture Guard, Dependency Review, Decentralized Capability Verification, Docker, Security CI and Preview Deployment Acceptance.
+- Recorded review submissions are COMMENTED; no independent APPROVED review is recorded. Keep PR #226 Draft.
+- No production deployment, Blueprint sync, database migration, service restart, environment-variable change or secret change was performed by this update.
+
+### Duplication audit — candidate tree
+- Recursive candidate tree: 1,149 entries.
+- Active source/configuration files inspected by extension: 571 (archive paths excluded).
+- Two exact-blob duplicate groups were found, both consisting only of zero-byte or newline-only placeholders/data files. No duplicated non-empty active implementation body was identified by this exact-blob scan.
+- Do not delete these placeholders solely because their contents match. First establish package/import/test discovery and data-file ownership, then archive with a manifest if they are genuinely obsolete. Exact-blob equality is not a substitute for semantic duplication analysis.
+
+### Release priorities — ordered gates, not additional features
+
+**P0-A — Trusted identity and replay protection**
+- Verify the actual trusted identity issuer, signing/claim contract, issuer/audience, key rotation and revocation.
+- Verify one-use assertion replay protection and opaque session continuity against the same deployed API and WebApp.
+- Missing or unavailable identity/replay dependencies must fail closed.
+
+**P0-B — PostgreSQL authorization and privilege reconciliation**
+- Continue [Issue #242](https://github.com/netzen-abm/janavani/issues/242).
+- Map every affected table to its capability, exact runtime role and permitted operations.
+- Reconcile ACLs/default privileges, especially the confirmed excessive privileges on `external_identity_pairings`.
+- Complete the existing principal-context/RLS policy design; prove owner A allow, owner B deny, anonymous deny, explicit delegation only, and pooled-connection context cleanup.
+- Use an isolated staging database. Do not blanket-enable RLS or run an unreviewed migration against the production-like database.
+
+**P0-C — Durable citizen content and document recovery**
+- Resolve the Case-content privacy/recoverability contract.
+- Keep private narrative out of general Case metadata and reusable template records.
+- Provide owner-scoped durable content and artifact retrieval with encryption, retention/deletion, transactional references, backup/restore and restart tests.
+- Do not treat browser IndexedDB or an in-memory provider as server-side durable recovery.
+
+**P0-D — WebApp end-to-end acceptance**
+- On the exact candidate, prove: issue intake → guidance/missing fields → preparation consent → canonical draft → review → approval of a specific revision → PDF/DOCX download → retrieval after restart.
+- Prove one principal cannot retrieve another principal's content.
+- Preserve the citizen-controlled delivery contract: Janavani prepares and provides the document; the citizen independently sends it. Do not represent a generated/downloaded document as submitted, delivered or acknowledged.
+
+**P0-E — Telegram webhook delivery acceptance**
+- Continue [Issue #228](https://github.com/netzen-abm/janavani/issues/228) and [Issue #210](https://github.com/netzen-abm/janavani/issues/210).
+- Converge the already-existing webhook implementation selectively; do not build a second webhook or merge a divergent branch wholesale.
+- Prove encrypted durable acceptance before HTTP 202, duplicate update idempotency, worker retry/dead-letter, lease recovery, PostgreSQL outage/restart, bounded shutdown and operator visibility without citizen-content logging.
+- Prove Telegram and WebApp failure isolation and the shared authorized-principal continuity path.
+- Telegram's Bot API is not an end-to-end encrypted citizen channel. Keep the concise privacy notice and route sensitive workflows to the more suitable WebApp path.
+
+**P0-F — Citizen agency and release review**
+- Keep preparation consent, document review/approval and external action as separate states.
+- Trace and test that the current production-mode journey cannot invoke an authority-side delivery transport.
+- Obtain independent security/engineering review and close the release gates before changing PR #226 from Draft or proposing a production rollout.
+
+### Telegram transport policy — webhook now, polling only by an explicit future decision
+
+**Current policy**
+- Webhook is the only approved Telegram Bot API update transport for this engineering cycle.
+- Candidate `src.bot_telegram.build_application()` remains the shared, transport-neutral handler/application composition point.
+- Candidate `src.bot_telegram.main()` fails closed; do not restore an unconditional `run_polling()` call.
+- Candidate `src.web.telegram_webhook_app:app` is the webhook ingress. It validates the Telegram secret header and commits updates to the encrypted durable inbox before acknowledging them. Its internal inbox-worker queue polling is database work, not Telegram Bot API `getUpdates`.
+- The current `main` branch still contains a legacy `run_polling(drop_pending_updates=True)` start path and a Render worker declaration pointing at it. **Do not sync/deploy that main Blueprint or start that worker.** The `drop_pending_updates=True` argument is particularly unsafe because it discards queued Telegram updates.
+
+**How to preserve polling as a future option without running it now**
+- Do not add a second bot, duplicate handlers or a second business workflow. Preserve the shared `build_application()` and keep transport selection outside the domain/capability layer.
+- If a later, documented operational requirement justifies polling (for example, a controlled environment that cannot accept inbound HTTPS), add a narrowly scoped, explicit opt-in launcher reusing the same application and handlers. Default must remain webhook; absence/invalid transport configuration must fail closed. This is a future change, not part of the current candidate.
+- The future poller must be single-instance for the bot token, protected by an exclusive deployment/lease lock. It must not start while Telegram reports a webhook URL.
+- Persist each received update to the same encrypted durable inbox before advancing the long-poll offset. Advance the offset only after durable commit; preserve `update_id` idempotency and replay-safe business effects. Never run independent pollers for one bot token.
+- Use long polling with a positive timeout, not short polling. Keep the offset/recovery cursor durable and observable. Do not discard pending updates during a transport change.
+
+**Controlled webhook → polling transition (only after release approval)**
+1. Announce a maintenance window; stop new application-level work as appropriate and allow the durable inbox worker to drain or safely retain all accepted updates.
+2. Query Telegram `getWebhookInfo`; record the webhook URL, pending update count and last delivery error. Verify the status through the exact production bot identity.
+3. Stop the webhook service cleanly and verify no webhook process is still registering or resetting the webhook.
+4. Call `deleteWebhook(drop_pending_updates=false)`; verify the webhook URL is empty. Never set `drop_pending_updates=true`.
+5. Start exactly one guarded poller. It must persist every returned update before issuing the next offset that confirms it to Telegram.
+6. Verify queue lag, update age, duplicate suppression, retry/dead-letter behaviour, restart recovery and operator alerts before ending the maintenance window.
+
+**Rollback polling → webhook**
+1. Stop the poller and release its single-instance lock.
+2. Verify no `getUpdates` consumer remains.
+3. Register the HTTPS webhook using the production secret, `drop_pending_updates=false`, and the approved update types.
+4. Verify `getWebhookInfo` reports the intended URL and monitor pending count/error fields and inbox processing.
+5. Do not run webhook and polling concurrently. Telegram explicitly defines these two update-receipt methods as mutually exclusive.
+
+**Scale recommendation**
+- A larger audience is not, by itself, a reason to switch to polling. Keep webhook as the preferred production transport: Telegram supports a configurable webhook connection count (up to 100), and the existing encrypted inbox provides the intended durable handoff. Scale the webhook ingress and inbox worker under load testing and measured queue-lag/latency SLOs.
+- Treat polling as a development/diagnostic or exceptional deployment fallback, not as the normal high-volume scaling strategy. Telegram states that incoming updates are retained for no more than 24 hours, so the Janavani durable inbox, alerting and recovery process remain essential whichever transport is selected.
+- Official transport contract: [Telegram Bot API — Getting updates, setWebhook, deleteWebhook and getWebhookInfo](https://core.telegram.org/bots/api).
+
+### Track C — WordPress / public discovery boundary
+- WordPress remains the explanatory and navigation front door; Dynamic Web owns public pathway discovery; WebApp owns the private citizen workflow; Telegram remains an independent messaging adapter.
+- No live WordPress pages or menus were changed or certified in this checkpoint. Align its primary CTA and handoff only after the WebApp destination, authentication contract and privacy notice are verified.
+- Do not move Case narratives or secrets through WordPress links, query strings or public analytics.
+
+### Explicitly deferred
+- No new drafting engine or micro-skills. Keep one canonical `LetterDraftingCapability` and one versioned template catalogue.
+- Private citizen format models remain owner-scoped structural preferences only, saved after explicit confirmation. Shared few-shot exemplars require separate contribution consent, screening, qualified review, source/jurisdiction/version metadata and revocation governance.
+- No fine-tuning yet. First build synthetic/approved evaluation sets, deterministic baselines, and a curated reviewed retrieval corpus. A citizen approving their own document does not consent to shared reuse or model training.
+- Android/iOS, WhatsApp, Messenger, DApp/Web3, advanced agents, public scorecards and new observatories remain deferred until the P0 journey is accepted.
+
+### Next two execution actions
+1. Resolve the trusted identity, PostgreSQL ACL/RLS, and durable Case-content gates in controlled staging; then demonstrate the full authenticated WebApp document journey and restart/owner-isolation recovery on the exact candidate.
+2. Complete Telegram webhook failure/replay/restart acceptance and cross-surface identity continuity; only then request independent review of the candidate. Keep polling disabled throughout.
+
+**Release decision:** preserve exactly eight refs; keep PR #226 Draft; no new feature branch; no production cutover; no main-branch deployment of the legacy polling worker; no production migration or paid resource provisioning without explicit approval.
+
+---
 ## 0E. LIVE RE-VERIFICATION — 30 DECEMBER 2026
 
 **Purpose:** Reconcile the checklist with the live GitHub state and the exact candidate source/runtime evidence inspected on 30 December 2026. This checkpoint supersedes stale candidate SHA and branch-count references in earlier dated notes; historical entries are retained for traceability.
